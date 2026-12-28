@@ -1,0 +1,380 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#FFF7E8" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <title>奇趣森林英语启蒙 · Wonder Woods English</title>
+  <link rel="manifest" href="manifest.json" />
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <!-- 手机端首次点击唤醒语音层（解决 iOS/Android 浏览器默认静音限制） -->
+  <div id="welcome-overlay" class="welcome-overlay">
+    <div class="welcome-card">
+      <div class="welcome-badge">🐰 ✨ 🦊</div>
+      <h1>奇趣森林英语启蒙</h1>
+      <p>6 大主题 · 76 个绘本词卡 · 30 幕中英同步小剧场</p>
+      <button id="btn-start-adventure" class="big-start-btn" type="button">
+        🔊 点一下唤醒小伙伴声音
+      </button>
+      <div class="welcome-tip">手机测试建议关闭静音键，边看图边跟读，不要求写字哦！</div>
+    </div>
+  </div>
+
+  <div id="app" class="app-shell">
+    <!-- 顶部栏：伙伴切换、主题选择、星星奖励、家长锁 -->
+    <header class="top-bar">
+      <div class="brand-area">
+        <button id="btn-switch-buddy" class="pill-btn buddy-pill" type="button" title="切换陪学小伙伴">
+          <span class="buddy-dot" id="buddy-badge-icon"></span>
+          <span id="buddy-badge-name">小兔 Pip</span>
+          <span class="swap-hint">换伙伴</span>
+        </button>
+
+        <div class="lesson-selector-wrap">
+          <select id="lesson-select" class="lesson-select" aria-label="选择学习主题"></select>
+        </div>
+      </div>
+
+      <div class="status-area">
+        <button id="btn-stickers" class="pill-btn star-pill" type="button" title="我的星星贴纸墙">
+          <span class="star-svg" aria-hidden="true">★</span>
+          <span id="star-count">0</span>
+        </button>
+
+        <button id="btn-parent-lock" class="pill-btn parent-pill" type="button" title="点击答题进入家长设置">
+          <span class="lock-icon" aria-hidden="true">⚙</span>
+          <span>家长</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- 四大核心玩法切换导航（大图标免打字） -->
+    <nav class="mode-nav" aria-label="学习模式切换">
+      <button class="mode-tab active" data-mode="see-say" type="button">
+        <span class="mode-icon" aria-hidden="true">🖼️</span>
+        <span class="mode-label">看图开口</span>
+      </button>
+      <button class="mode-tab" data-mode="listen-tap" type="button">
+        <span class="mode-icon" aria-hidden="true">👂</span>
+        <span class="mode-label">听音寻宝</span>
+      </button>
+      <button class="mode-tab" data-mode="roleplay" type="button">
+        <span class="mode-icon" aria-hidden="true">🎭</span>
+        <span class="mode-label">生活小剧场</span>
+      </button>
+      <button class="mode-tab" data-mode="free-chat" type="button">
+        <span class="mode-icon" aria-hidden="true">💬</span>
+        <span class="mode-label">自由聊天</span>
+      </button>
+    </nav>
+
+    <!-- 主舞台：左侧拟真绘本伙伴 + 右侧多模态互动区 -->
+    <main class="main-stage">
+      <!-- 左侧：绘本伙伴互动舞台 -->
+      <section class="avatar-panel" aria-label="AI 陪学伙伴">
+        <div class="avatar-stage" id="avatar-stage">
+          <div class="stage-bg-clouds" aria-hidden="true"></div>
+          <div id="avatar-container" class="avatar-container"></div>
+          <div id="avatar-fx-layer" class="fx-layer" aria-hidden="true"></div>
+          <div id="listening-ring" class="listening-ring hidden" aria-hidden="true">
+            <span></span><span></span><span></span>
+          </div>
+        </div>
+
+        <!-- 气泡字幕（中英文严格同步） -->
+        <div class="speech-bubble" id="speech-bubble" role="status" aria-live="polite">
+          <p class="bubble-en" id="bubble-en">Hi! I am Pip!</p>
+          <p class="bubble-zh" id="bubble-zh">嗨！我是小兔 Pip，点一下图片，我们一起玩英语吧！</p>
+        </div>
+
+        <!-- 伙伴快捷朗读控制 -->
+        <div class="avatar-quick-controls">
+          <button id="btn-replay-voice" class="soft-action-btn" type="button">
+            <span>🔊</span> 再听一遍
+          </button>
+          <button id="btn-slow-voice" class="soft-action-btn" type="button">
+            <span>🐢</span> 慢速示范
+          </button>
+        </div>
+      </section>
+
+      <!-- 右侧：动态学习互动区 -->
+      <section class="activity-panel" id="activity-panel" aria-label="互动学习区">
+        <!-- 1. 看图开口模式 -->
+        <div id="view-see-say" class="activity-view active">
+          <div class="see-say-topbar">
+            <div class="progress-counter-pill" id="see-say-counter">第 1 / 14 个</div>
+            <div class="progress-bar-track"><div class="progress-bar-fill" id="see-say-bar"></div></div>
+            <button id="btn-random-card" class="mini-pill-btn" type="button">🎲 随机换卡</button>
+          </div>
+
+          <div class="flashcard-stage">
+            <button id="btn-prev-card" class="nav-arrow-btn" type="button" aria-label="上一个">‹</button>
+
+            <div class="picture-card" id="see-say-card" role="button" tabindex="0" aria-label="点击听单词发音">
+              <div class="card-media" id="see-say-media"></div>
+              <div class="card-word-wrap" id="see-say-word-wrap">
+                <span class="card-word-en" id="see-say-en">Apple</span>
+                <span class="card-word-zh" id="see-say-zh">苹果</span>
+              </div>
+              <div class="card-tap-hint">点卡片再听中英文发音</div>
+            </div>
+
+            <button id="btn-next-card" class="nav-arrow-btn" type="button" aria-label="下一个">›</button>
+          </div>
+
+          <!-- 儿童大麦克风与反馈条 -->
+          <div class="voice-interact-bar">
+            <div class="mic-feedback" id="see-say-feedback">点击大话筒，跟着说出英文单词吧！</div>
+            <div class="mic-actions">
+              <button id="btn-see-say-mic" class="big-mic-btn" type="button">
+                <span class="mic-glyph" aria-hidden="true">🎤</span>
+                <span id="see-say-mic-label">点我开口说</span>
+              </button>
+              <button id="btn-see-say-done" class="gentle-pass-btn" type="button" title="害羞或设备无麦克风时可点此鼓励过关">
+                ✨ 我读出来啦
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 2. 听音寻宝模式 -->
+        <div id="view-listen-tap" class="activity-view">
+          <div class="listen-header">
+            <div class="listen-prompt-pill" id="listen-prompt-pill">听中英文提示，点出正确的图片哦！</div>
+            <button id="btn-listen-repeat" class="soft-action-btn" type="button">🔊 再听一遍</button>
+          </div>
+          <div class="treasure-grid" id="treasure-grid"></div>
+          <div class="listen-footer">
+            <div class="round-counter" id="listen-round-info">第 1 / 14 关</div>
+            <button id="btn-listen-next" class="primary-pill-btn hidden" type="button">下一题 ➜</button>
+          </div>
+        </div>
+
+        <!-- 3. 生活小剧场模式 -->
+        <div id="view-roleplay" class="activity-view">
+          <div class="roleplay-banner" id="roleplay-banner">
+            <span class="scene-badge" id="roleplay-scene-title">水果小店</span>
+            <span class="scene-step" id="roleplay-step-info">第 1 / 5 幕</span>
+          </div>
+          <div class="roleplay-scene-box" id="roleplay-scene-box"></div>
+          <div class="roleplay-choices" id="roleplay-choices"></div>
+          <div class="roleplay-voice-bar">
+            <button id="btn-roleplay-mic" class="big-mic-btn compact" type="button">
+              <span class="mic-glyph" aria-hidden="true">🎤</span>
+              <span id="roleplay-mic-label">也可以直接说出来哦</span>
+            </button>
+            <button id="btn-roleplay-restart" class="soft-action-btn hidden" type="button">🔄 再演一遍</button>
+          </div>
+        </div>
+
+        <!-- 4. 自由跟聊 & 现实看物模式 -->
+        <div id="view-free-chat" class="activity-view">
+          <div class="chat-quick-topics" id="chat-quick-topics">
+            <button class="topic-chip" data-topic="hello" type="button">👋 打招呼</button>
+            <button class="topic-chip" data-topic="animal" type="button">🐾 猜动物</button>
+            <button class="topic-chip" data-topic="fruit" type="button">🍎 爱吃什么</button>
+            <button class="topic-chip" data-topic="vehicle" type="button">🚗 交通工具</button>
+            <button class="topic-chip" data-topic="body" type="button">🤸 跟我做动作</button>
+            <button class="topic-chip" data-topic="count" type="button">🔢 一起数数</button>
+            <button class="topic-chip" data-topic="chant" type="button">🎵 小童谣</button>
+            <button class="topic-chip camera-chip" id="btn-toggle-camera" type="button">📷 给伙伴看宝贝</button>
+          </div>
+
+          <!-- 可选摄像头“看看我的宝贝”舞台 -->
+          <div id="camera-panel" class="camera-panel hidden">
+            <video id="camera-video" autoplay playsinline muted></video>
+            <div class="camera-overlay-bar">
+              <span class="camera-tip">把玩具或水果举到镜头前，选颜色或说出名字！</span>
+              <div class="camera-color-picks" id="camera-color-picks"></div>
+              <button id="btn-close-camera" class="soft-action-btn" type="button">收起镜头</button>
+            </div>
+          </div>
+
+          <!-- 对话历史（中英同步大气泡） -->
+          <div class="chat-log" id="chat-log"></div>
+
+          <div class="voice-interact-bar">
+            <div class="mic-feedback" id="chat-feedback">点下面大话筒，说中文或英文单词小伙伴都能听懂哦！</div>
+            <div class="mic-actions">
+              <button id="btn-chat-mic" class="big-mic-btn" type="button">
+                <span class="mic-glyph" aria-hidden="true">🎤</span>
+                <span id="chat-mic-label">按一下开始说话</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- 贴纸奖励墙弹窗 -->
+    <div id="modal-stickers" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="stickers-title">
+      <div class="modal-card stickers-card">
+        <div class="modal-head">
+          <h2 id="stickers-title">我的森林贴纸墙（76 枚收集）</h2>
+          <button class="modal-close-btn" data-close-modal="modal-stickers" type="button" aria-label="关闭">✕</button>
+        </div>
+        <p class="modal-sub" id="stickers-summary">每学会一个词，就会点亮对应贴纸，点已解锁贴纸还能再听英文读音哦！</p>
+        <div class="sticker-grid" id="sticker-grid"></div>
+      </div>
+    </div>
+
+    <!-- 家长验证弹窗（防儿童误入） -->
+    <div id="modal-parent-gate" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="gate-title">
+      <div class="modal-card gate-card">
+        <div class="modal-head">
+          <h2 id="gate-title">家长验证</h2>
+          <button class="modal-close-btn" data-close-modal="modal-parent-gate" type="button" aria-label="关闭">✕</button>
+        </div>
+        <p class="modal-sub">为防止小朋友误改设置，请家长算一题：</p>
+        <div class="gate-question" id="gate-question">6 × 7 = ?</div>
+        <div class="gate-options" id="gate-options"></div>
+      </div>
+    </div>
+
+    <!-- 家长控制抽屉 -->
+    <div id="modal-parent" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="parent-title">
+      <div class="modal-card parent-card">
+        <div class="modal-head">
+          <h2 id="parent-title">家长设置中心</h2>
+          <button class="modal-close-btn" data-close-modal="modal-parent" type="button" aria-label="关闭">✕</button>
+        </div>
+
+        <div class="parent-body">
+          <!-- 1. 教学语言比例 -->
+          <div class="setting-group">
+            <h3>中英文同步引导模式（专为 5-6 岁设计）</h3>
+            <div class="radio-row" id="setting-ratio">
+              <label class="radio-pill">
+                <input type="radio" name="ratio" value="enlightenment" />
+                <span>启蒙同步档（推荐：中文引导 + 慢速单词两遍）</span>
+              </label>
+              <label class="radio-pill">
+                <input type="radio" name="ratio" value="balanced" />
+                <span>进阶同步档（简短中文 + 2词英文短语）</span>
+              </label>
+              <label class="radio-pill">
+                <input type="radio" name="ratio" value="immersion" />
+                <span>磨耳朵档（英文短语优先 + 同步中文字幕）</span>
+              </label>
+            </div>
+          </div>
+
+          <!-- 2. 浏览器原生音色与语速 -->
+          <div class="setting-group">
+            <h3>语音与音色（浏览器原生免费语音）</h3>
+            <div class="form-grid">
+              <label class="form-field">
+                <span>中文引导音色</span>
+                <select id="select-zh-voice"></select>
+              </label>
+              <label class="form-field">
+                <span>英文示范音色</span>
+                <select id="select-en-voice"></select>
+              </label>
+              <label class="form-field">
+                <span>英文语速：<strong id="val-en-rate">0.85x</strong></span>
+                <input id="range-en-rate" type="range" min="0.65" max="1.10" step="0.05" value="0.85" />
+              </label>
+              <label class="form-field">
+                <span>角色音调：<strong id="val-pitch">1.12</strong></span>
+                <input id="range-pitch" type="range" min="0.80" max="1.35" step="0.05" value="1.12" />
+              </label>
+            </div>
+            <div class="inline-actions">
+              <button id="btn-test-voice" class="soft-action-btn" type="button">🔊 试听当前中英文音色</button>
+              <span class="hint-text" id="stt-support-hint"></span>
+            </div>
+          </div>
+
+          <!-- 3. 互动习惯与防沉迷 -->
+          <div class="setting-group">
+            <h3>儿童体验与护眼保护</h3>
+            <div class="toggle-list">
+              <label class="toggle-item">
+                <input type="checkbox" id="chk-show-word" checked />
+                <span>卡片下方显示英文与中文对照文字</span>
+              </label>
+              <label class="toggle-item">
+                <input type="checkbox" id="chk-auto-listen" />
+                <span>示范结束后自动开启麦克风等待孩子跟读（免提模式）</span>
+              </label>
+              <label class="toggle-item">
+                <input type="checkbox" id="chk-sfx" checked />
+                <span>开启星星与鼓励小音效</span>
+              </label>
+            </div>
+            <label class="form-field compact-field">
+              <span>单次护眼休息提醒</span>
+              <select id="select-timer-limit">
+                <option value="10">10 分钟后温柔提醒休息</option>
+                <option value="15" selected>15 分钟后温柔提醒休息</option>
+                <option value="20">20 分钟后温柔提醒休息</option>
+                <option value="0">不限时长</option>
+              </select>
+            </label>
+          </div>
+
+          <!-- 4. 课程包 JSON 扩展 -->
+          <div class="setting-group">
+            <h3>自定义课程包（JSON 导入，适配 GitHub 长期扩展）</h3>
+            <p class="hint-text">可上传符合格式的 JSON 文件添加新主题（支持自定义图片 URL 和短循环视频 URL），数据保存在本机浏览器中。</p>
+            <div class="inline-actions">
+              <label class="soft-action-btn file-upload-btn">
+                📂 导入 JSON 课程包
+                <input id="input-import-lesson" type="file" accept=".json,application/json" hidden />
+              </label>
+              <button id="btn-download-template" class="soft-action-btn" type="button">⬇ 下载课程模板 JSON</button>
+              <button id="btn-clear-custom-lessons" class="soft-action-btn danger-soft" type="button">清空自定义课程</button>
+            </div>
+          </div>
+
+          <!-- 5. 学习进度统计 -->
+          <div class="setting-group">
+            <h3>学习进度</h3>
+            <div class="stats-row" id="parent-stats"></div>
+            <div class="inline-actions">
+              <button id="btn-reset-progress" class="soft-action-btn danger-soft" type="button">重置星星与已学记录</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 护眼休息提醒全屏遮罩 -->
+    <div id="modal-rest" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+      <div class="modal-card rest-card">
+        <div class="rest-moon" aria-hidden="true">🌙✨</div>
+        <h2>眼睛要休息一下啦！</h2>
+        <p id="rest-message">今天表现超级棒，我们去看看窗外的绿树，明天再来奇趣森林玩吧！</p>
+        <div class="inline-actions center">
+          <button id="btn-rest-continue" class="primary-pill-btn" type="button">再玩 5 分钟（家长点这里）</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 全屏庆祝撒花容器 -->
+    <canvas id="confetti-canvas" class="confetti-canvas" aria-hidden="true"></canvas>
+  </div>
+
+  <!-- 数据与模块脚本（非 ES Module，确保双击 file:// 与 GitHub Pages 均可零配置运行） -->
+  <script src="data/art-library.js"></script>
+  <script src="data/art-library-nature.js"></script>
+  <script src="data/art-library-extra.js"></script>
+  <script src="data/lessons/fruits.js"></script>
+  <script src="data/lessons/animals.js"></script>
+  <script src="data/lessons/colors.js"></script>
+  <script src="data/lessons/vehicles.js"></script>
+  <script src="data/lessons/body-actions.js"></script>
+  <script src="data/lessons/food-life.js"></script>
+  <script src="js/storage.js"></script>
+  <script src="js/sfx.js"></script>
+  <script src="js/avatar-renderer.js"></script>
+  <script src="js/speech-engine.js"></script>
+  <script src="js/free-chat.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

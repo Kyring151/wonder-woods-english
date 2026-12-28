@@ -1,0 +1,99 @@
+{
+  "id": "my-custom-pack",
+  "title": "我的自定义主题 · My Custom Pack",
+  "badge": "🚗",
+  "description": "家长可按此模板编写自己的 JSON 课程包，在家长设置中一键导入，支持自定义图片或短视频链接。",
+  "items": [
+    {
+      "id": "car",
+      "en": "Car",
+      "zh": "小汽车",
+      "emoji": "🚗",
+      "imageUrl": "",
+      "videoUrl": "",
+      "anim": "anim-bounce",
+      "accepted": ["car", "a car", "red car"],
+      "guide": {
+        "enlightenment": {
+          "zh": "嘀嘀嘀，跑得很快的小汽车！英文叫做 Car，跟我一起念：",
+          "en": "Car! Beep, beep, car!"
+        },
+        "balanced": {
+          "zh": "嘀嘀嘀的小汽车，跟我说：",
+          "en": "Look! A red car! Say car!"
+        },
+        "immersion": {
+          "zh": "大声说出 Car 吧！",
+          "en": "Beep, beep! It is a fast car! Can you say car?"
+        }
+      },
+      "listenPrompt": {
+        "zh": "嘀嘀嘀，哪一个是小汽车呀？",
+        "en": "Beep, beep! Where is the car? Touch the car!"
+      },
+      "praise": {
+        "zh": "太棒啦！小汽车开动咯！",
+        "en": "Awesome! Go, go, car!"
+      }
+    },
+    {
+      "id": "bus",
+      "en": "Bus",
+      "zh": "大巴士",
+      "emoji": "🚌",
+      "imageUrl": "",
+      "videoUrl": "",
+      "anim": "anim-wiggle",
+      "accepted": ["bus", "a bus", "yellow bus"],
+      "guide": {
+        "enlightenment": {
+          "zh": "装满小朋友的大巴士！英文叫做 Bus，跟我一起读：",
+          "en": "Bus! Big yellow bus!"
+        },
+        "balanced": {
+          "zh": "大大的校车巴士，跟我念：",
+          "en": "Look! A yellow bus! Say bus!"
+        },
+        "immersion": {
+          "zh": "试着读出 Bus 吧！",
+          "en": "Here comes the big yellow bus! Can you say bus?"
+        }
+      },
+      "listenPrompt": {
+        "zh": "找一找大巴士在哪里呀？",
+        "en": "Where is the big bus? Touch the bus!"
+      },
+      "praise": {
+        "zh": "超级棒！大巴士出发啦！",
+        "en": "Great job! Big bus!"
+      }
+    }
+  ],
+  "roleplay": {
+    "title": "出发去兜风 · Let's Go!",
+    "steps": [
+      {
+        "promptEn": "Let us go to the park! By car or by bus?",
+        "promptZh": "我们去公园玩吧！你想坐小汽车还是大巴士呀？",
+        "choices": [
+          {
+            "labelEn": "By car!",
+            "labelZh": "坐小汽车",
+            "emoji": "🚗",
+            "accepted": ["car", "by car"],
+            "replyEn": "Beep, beep! Fast little car, let us go!",
+            "replyZh": "嘀嘀！坐上小汽车出发咯！"
+          },
+          {
+            "labelEn": "By bus!",
+            "labelZh": "坐大巴士",
+            "emoji": "🚌",
+            "accepted": ["bus", "by bus"],
+            "replyEn": "Wheels on the bus go round and round!",
+            "replyZh": "大巴士的轮子咕噜噜转起来啦！"
+          }
+        ]
+      }
+    ]
+  }
+}
