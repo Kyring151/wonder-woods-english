@@ -1,5 +1,5 @@
 // 轻量 Service Worker：仅在 HTTPS / localhost 生效，用于 GitHub Pages 离线加速
-const CACHE_NAME = 'wonder-woods-v2';
+const CACHE_NAME = 'wonder-woods-v3';
 const ASSETS = [
   './',
   './index.html',

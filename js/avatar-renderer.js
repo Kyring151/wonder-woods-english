@@ -5,17 +5,17 @@ window.WonderAvatar = (function () {
       id: 'pip',
       name: '小兔 Pip',
       badgeEmoji: '🐰',
-      defaultPitch: 1.18,
-      greetingEn: 'Hi! I am Pip the Bunny!',
-      greetingZh: '嗨！我是动物小镇的小兔老师 Pip，今天我们一起快乐说英语吧！'
+      defaultPitch: 1.02,
+      greetingEn: 'Hi! I am Pip!',
+      greetingZh: '嗨宝贝，我是小兔皮普，点一下图片，我们一起快乐玩英语吧！'
     },
     milo: {
       id: 'milo',
       name: '小狐 Milo',
       badgeEmoji: '🦊',
-      defaultPitch: 0.96,
-      greetingEn: 'Hey buddy! I am Milo the Fox!',
-      greetingZh: '嗨小伙伴！我是机灵又温柔的小狐狸 Milo，准备好了就点点卡片吧！'
+      defaultPitch: 0.98,
+      greetingEn: 'Hey buddy! I am Milo!',
+      greetingZh: '嗨小伙伴，我是温柔的小狐狸米洛，准备好了就点点卡片吧！'
     }
   };
 

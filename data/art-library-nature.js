@@ -262,7 +262,7 @@
     </svg>`
   });
 
-  // 统一课程词卡构造器：严格遵循“学龄前中英同步、短词清脆、杜绝长难句”原则
+  // 统一课程词卡构造器：自然口语化中文（纯中文无夹杂英文，告别机器人腔）+ 纯正英文短词
   window.makeLessonCard = function (cfg) {
     const en = cfg.en;
     const zh = cfg.zh;
@@ -272,29 +272,30 @@
       id: cfg.id,
       en: en,
       zh: zh,
+      cue: cue,
       artId: cfg.artId || cfg.id,
       anim: cfg.anim || 'anim-float',
       accepted: (cfg.accepted || []).concat([en.toLowerCase(), zh]),
       guide: {
         enlightenment: {
-          zh: `看，${cue}！${zh}的英文叫做：`,
+          zh: `哇，你看，这是${cue}呀，来跟我一起念吧`,
           en: `${en}! ${en}!`
         },
         balanced: {
-          zh: `${cue}，跟我一起说：`,
+          zh: `${cue}，跟着我大声念哦`,
           en: `${en}! ${shortEn}`
         },
         immersion: {
-          zh: `${zh}（${en}）`,
+          zh: `${zh}`,
           en: `${en}! ${shortEn}`
         }
       },
       listenPrompt: {
-        zh: `听一听，${zh}在哪里呀？点一点 ${en}！`,
+        zh: `小朋友，快找找${zh}藏在哪里呀`,
         en: `${en}!`
       },
       praise: {
-        zh: `太棒啦！${zh}说得真清楚！`,
+        zh: `太棒啦，${zh}读得真好听！`,
         en: `Good job! ${en}!`
       }
     };

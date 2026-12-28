@@ -1,4 +1,4 @@
-// 奇趣森林英语启蒙 · 主应用控制器（6大主题76词 · 学龄前中英同步 · 手机端深度适配）
+// 奇趣森林英语启蒙 · 主应用控制器（真人感AI神经配音 + 真实录音实时声波识别）
 (function () {
   const Storage = window.WonderStorage;
   const SFX = window.WonderSFX;
@@ -15,6 +15,8 @@
 
   let seeSayIndex = 0;
   let seeSayAttempts = 0;
+  let lastSeeSayRecordingUrl = '';
+  let lastChatRecordingUrl = '';
 
   let listenQueue = [];
   let listenIndex = 0;
@@ -68,6 +70,7 @@
     btnNextCard: document.getElementById('btn-next-card'),
     btnSeeSayMic: document.getElementById('btn-see-say-mic'),
     seeSayMicLabel: document.getElementById('see-say-mic-label'),
+    btnPlayMyVoice: document.getElementById('btn-play-my-voice'),
     btnSeeSayDone: document.getElementById('btn-see-say-done'),
 
     // 听音寻宝
@@ -92,6 +95,7 @@
     chatFeedback: document.getElementById('chat-feedback'),
     btnChatMic: document.getElementById('btn-chat-mic'),
     chatMicLabel: document.getElementById('chat-mic-label'),
+    btnChatPlayMyVoice: document.getElementById('btn-chat-play-my-voice'),
     btnToggleCamera: document.getElementById('btn-toggle-camera'),
     cameraPanel: document.getElementById('camera-panel'),
     cameraVideo: document.getElementById('camera-video'),
@@ -131,7 +135,11 @@
     confettiCanvas: document.getElementById('confetti-canvas')
   };
 
-  // --- 气泡与中英文严格同步朗读 ---
+  function randomPraiseAudio() {
+    const idx = 1 + Math.floor(Math.random() * 5);
+    return `audio/common/praise_${idx}.mp3`;
+  }
+
   function setBubble(enText, zhText) {
     els.bubbleEn.textContent = enText || '';
     els.bubbleZh.textContent = zhText || '';
@@ -139,28 +147,49 @@
     els.bubbleZh.style.display = zhText ? '' : 'none';
   }
 
+  // 支持传入神经语音 MP3 路径（zhAudio / enAudio），无缝兼容自定义课程回退
   function sayBilingual(zhText, enText, options) {
     const opts = options || {};
     setBubble(enText, zhText);
     const ratio = settings.ratio || 'enlightenment';
     const segs = [];
 
-    if (opts.sandwich && enText && zhText) {
-      // 三明治同步法（最适合学龄前听音寻宝）：英文关键词 -> 中文同步解释 -> 再读一遍英文词
-      segs.push({ lang: 'en', text: enText });
-      if (ratio !== 'immersion') segs.push({ lang: 'zh', text: zhText });
-      segs.push({ lang: 'en', text: enText });
+    const zhSeg = (zhText || opts.zhAudio) ? { lang: 'zh', text: zhText || '', audio: opts.zhAudio || '' } : null;
+    const enSeg = (enText || opts.enAudio) ? { lang: 'en', text: enText || '', audio: opts.enAudio || '' } : null;
+
+    if (opts.sandwich && enSeg && zhSeg) {
+      segs.push(enSeg);
+      if (ratio !== 'immersion') segs.push(zhSeg);
+      segs.push(enSeg);
     } else if (opts.forceOrder === 'en-first') {
-      if (enText) segs.push({ lang: 'en', text: enText });
-      if (zhText && ratio !== 'immersion') segs.push({ lang: 'zh', text: zhText });
+      if (enSeg) segs.push(enSeg);
+      if (zhSeg && ratio !== 'immersion') segs.push(zhSeg);
     } else {
-      // 默认：先中文说清意思，再紧跟清晰英文
-      if (zhText && ratio !== 'immersion') segs.push({ lang: 'zh', text: zhText });
-      if (enText) segs.push({ lang: 'en', text: enText });
-      if (!enText && zhText && ratio === 'immersion') segs.push({ lang: 'zh', text: zhText });
+      if (zhSeg && ratio !== 'immersion') segs.push(zhSeg);
+      if (enSeg) segs.push(enSeg);
+      if (!enSeg && zhSeg && ratio === 'immersion') segs.push(zhSeg);
     }
 
     Speech.speakSegments(segs, opts);
+  }
+
+  // 驱动大按钮内部 5 根实时声波柱随真实麦克风音量跳动
+  function updateMicWaveVisual(btnEl, labelEl, level, elapsedSec) {
+    const bars = btnEl.querySelectorAll('.mic-wave-bars i');
+    const weights = [0.55, 0.9, 1.15, 0.85, 0.6];
+    bars.forEach((bar, i) => {
+      const jitter = 0.75 + Math.random() * 0.45;
+      const h = Math.round(6 + Math.min(1, level * weights[i] * jitter) * 18);
+      bar.style.height = `${h}px`;
+    });
+    const secStr = String(Math.floor(elapsedSec)).padStart(2, '0');
+    labelEl.textContent = `正在输入音频 00:${secStr} · 点一下说完`;
+  }
+
+  function resetMicButtonVisual(btnEl, labelEl, idleText) {
+    btnEl.classList.remove('listening');
+    labelEl.textContent = idleText;
+    btnEl.querySelectorAll('.mic-wave-bars i').forEach((b) => { b.style.height = '7px'; });
   }
 
   function updateStarsUI() {
@@ -175,7 +204,7 @@
     Avatar.setState('celebrating');
     launchConfetti();
     setTimeout(() => {
-      if (!Speech.isListening()) Avatar.setState('idle');
+      if (!Speech.isRecording()) Avatar.setState('idle');
     }, 1800);
   }
 
@@ -251,12 +280,18 @@
     settings = Storage.saveSettings({ buddy: nextBuddy, pitch: info.defaultPitch });
     Avatar.setBuddy(nextBuddy);
     renderBuddyBadge();
-    sayBilingual(info.greetingZh, info.greetingEn);
+    sayBilingual(info.greetingZh, info.greetingEn, {
+      zhAudio: `audio/common/${nextBuddy}_hello_zh.mp3`,
+      enAudio: `audio/common/${nextBuddy}_hello_en.mp3`
+    });
   }
 
   function switchMode(mode) {
-    Speech.stopListening();
+    Speech.stopRecordingSession();
     Speech.stopSpeaking();
+    resetMicButtonVisual(els.btnSeeSayMic, els.seeSayMicLabel, '按一下开始说话');
+    resetMicButtonVisual(els.btnRoleplayMic, els.roleplayMicLabel, '按一下语音演出');
+    resetMicButtonVisual(els.btnChatMic, els.chatMicLabel, '按一下开始说话');
     SFX.pop();
     currentMode = mode;
 
@@ -296,13 +331,14 @@
     if (seeSayIndex >= items.length) seeSayIndex = 0;
     if (seeSayIndex < 0) seeSayIndex = items.length - 1;
     seeSayAttempts = 0;
+    els.btnPlayMyVoice.classList.add('hidden');
 
     const item = items[seeSayIndex];
     els.seeSayMedia.innerHTML = Art.renderMedia(item);
     els.seeSayEn.textContent = item.en;
     els.seeSayZh.textContent = item.zh;
     els.seeSayWordWrap.classList.toggle('hidden', !settings.showWord);
-    els.seeSayFeedback.textContent = `跟着读：${item.zh} -> ${item.en}`;
+    els.seeSayFeedback.textContent = `按一下红色大话筒，跟着念：${item.en}（${item.zh}）`;
     updateSeeSayProgress();
 
     if (autoSpeak) {
@@ -315,97 +351,112 @@
     if (!item) return;
     const ratio = settings.ratio || 'enlightenment';
     const guide = (item.guide && item.guide[ratio]) || (item.guide && item.guide.enlightenment) || {
-      zh: `看，这是${item.zh}！英文叫：`,
+      zh: `哇，你看，这是${item.zh}呀，来跟我一起念吧`,
       en: `${item.en}! ${item.en}!`
     };
     sayBilingual(guide.zh, guide.en, {
       slow: !!slow,
+      zhAudio: `audio/zh/${item.id}.mp3`,
+      enAudio: `audio/en/${item.id}.mp3`,
       onEnd: () => {
-        if (settings.autoListen && currentMode === 'see-say' && Speech.hasSTT) {
+        if (settings.autoListen && currentMode === 'see-say') {
           startSeeSayListen();
         }
       }
     });
   }
 
-  function celebrateSeeSayItem() {
+  function celebrateSeeSayItem(customFeedback, customZhAudio) {
     const item = currentLesson.items[seeSayIndex];
     els.seeSayCard.classList.remove('celebrate-pulse');
     void els.seeSayCard.offsetWidth;
     els.seeSayCard.classList.add('celebrate-pulse');
-    els.seeSayFeedback.textContent = `太棒啦！学会了 ${item.zh}（${item.en}）！★ +1`;
+    els.seeSayFeedback.textContent = customFeedback || `太棒啦！学会了 ${item.zh}（${item.en}）！★ +1`;
     rewardChild(1, item.id);
     updateSeeSayProgress();
 
-    const praise = item.praise || { zh: `太棒啦！${item.zh}读得真好！`, en: `Good job! ${item.en}!` };
-    sayBilingual(praise.zh, praise.en, { forceOrder: 'en-first' });
+    sayBilingual(`太棒啦，${item.zh}读得真好听！`, `${item.en}!`, {
+      forceOrder: 'en-first',
+      enAudio: `audio/en_short/${item.id}.mp3`,
+      zhAudio: customZhAudio || randomPraiseAudio()
+    });
   }
 
   function startSeeSayListen() {
-    if (Speech.isListening()) {
-      Speech.stopListening();
-      els.btnSeeSayMic.classList.remove('listening');
-      els.seeSayMicLabel.textContent = '点我开口说';
+    if (Speech.isRecording()) {
+      Speech.stopRecordingSession();
       return;
     }
 
     const item = currentLesson.items[seeSayIndex];
     if (!item) return;
 
-    const started = Speech.startListening({
+    Speech.startRecordingSession({
       lang: 'en-US',
       onStart: () => {
         els.btnSeeSayMic.classList.add('listening');
-        els.seeSayMicLabel.textContent = '正在听你说...';
-        els.seeSayFeedback.textContent = `大声说出 ${item.zh} 的英文：${item.en} 🎤`;
+        els.seeSayMicLabel.textContent = '正在输入音频 00:00 · 点一下说完';
+        els.seeSayFeedback.textContent = `正在录音，大声说出 ${item.en}（说完自动停或再点一次）`;
+      },
+      onVolume: (level, elapsedSec) => {
+        updateMicWaveVisual(els.btnSeeSayMic, els.seeSayMicLabel, level, elapsedSec);
       },
       onInterim: (text) => {
-        if (text) els.seeSayFeedback.textContent = `听到啦：“${text}”`;
+        if (text) els.seeSayFeedback.textContent = `实时识别中：“${text}”`;
       },
-      onResult: (transcript, alts) => {
-        els.btnSeeSayMic.classList.remove('listening');
-        els.seeSayMicLabel.textContent = '点我开口说';
-        const candidates = [transcript].concat(alts || []);
+      onPermissionDenied: (msg) => {
+        resetMicButtonVisual(els.btnSeeSayMic, els.seeSayMicLabel, '按一下开始说话');
+        els.seeSayFeedback.textContent = msg;
+      },
+      onComplete: (res) => {
+        resetMicButtonVisual(els.btnSeeSayMic, els.seeSayMicLabel, '按一下开始说话');
+
+        if (res.audioUrl) {
+          lastSeeSayRecordingUrl = res.audioUrl;
+          els.btnPlayMyVoice.classList.remove('hidden');
+        }
+
+        const candidates = [res.transcript].concat(res.alternatives || []);
         const accepted = (item.accepted || []).concat([item.en.toLowerCase()]);
         const matched = candidates.some((t) => Speech.isFuzzyMatch(t, accepted));
 
         if (matched) {
-          celebrateSeeSayItem();
-        } else if (transcript && transcript.trim().length > 0) {
+          celebrateSeeSayItem(`识别成功：「${res.transcript}」！太棒啦 ★ +1`);
+        } else if (res.transcript && res.transcript.length > 0) {
           seeSayAttempts++;
           if (seeSayAttempts >= 2) {
-            els.seeSayFeedback.textContent = `勇敢开口超棒！${item.zh}：${item.en}`;
-            celebrateSeeSayItem();
+            celebrateSeeSayItem(`勇敢开口超棒（听到「${res.transcript}」）！再听一遍标准音 ★ +1`);
           } else {
             Avatar.setState('encouraging');
             SFX.gentleNudge();
-            els.seeSayFeedback.textContent = `声音真响亮！再跟我慢慢读一次：${item.en}`;
-            sayBilingual(`声音真勇敢！跟我慢慢读一遍${item.zh}：`, `${item.en}! ${item.en}!`, { slow: true });
+            els.seeSayFeedback.textContent = `听到「${res.transcript}」，声音真勇敢！再慢慢跟读一次 ${item.en}`;
+            sayBilingual('没关系呀，声音很勇敢，我们再慢慢跟着念一遍吧', `${item.en}!`, {
+              slow: true,
+              zhAudio: 'audio/common/encourage_1.mp3',
+              enAudio: `audio/en/${item.id}.mp3`
+            });
           }
+        } else if (res.hasRealVoice) {
+          // 真实录到了孩子清晰的人声（如在手机微信/Safari等不支持 STT 的浏览器里）
+          const sec = (res.voicedMs / 1000).toFixed(1);
+          celebrateSeeSayItem(
+            `已录到你清晰的声音（${sec}秒）！点「▶ 回放我的声音」对比听听看 ★ +1`,
+            'audio/common/recorded_ok_zh.mp3'
+          );
         } else {
           Avatar.setState('encouraging');
-          els.seeSayFeedback.textContent = '再大声一点试试，或者跟读完直接点“✨ 我读出来啦”！';
-          sayBilingual(`没关系呀，再跟我念一遍${item.zh}：`, `${item.en}!`, { slow: true });
+          SFX.gentleNudge();
+          els.seeSayFeedback.textContent = '刚刚录音里没听到声音哦，靠近手机大声再试一次吧！';
+          sayBilingual('刚刚好像没录到声音哦，靠近手机大声再说一遍吧', `${item.en}!`, {
+            zhAudio: 'audio/common/recorded_silent_zh.mp3',
+            enAudio: `audio/en_short/${item.id}.mp3`
+          });
         }
-      },
-      onUnsupported: () => {
-        els.seeSayFeedback.textContent = '手机当前浏览器不支持自动听音识别，跟着大声念完点“✨ 我读出来啦”领星星！';
-        sayBilingual(`跟着我大声念一遍${item.zh}，念完点绿色按钮领星星吧！`, `${item.en}!`);
-      },
-      onError: () => {
-        els.btnSeeSayMic.classList.remove('listening');
-        els.seeSayMicLabel.textContent = '点我开口说';
-        els.seeSayFeedback.textContent = '跟着大声读一遍，再点一次话筒或直接点“✨ 我读出来啦”！';
       }
     });
-
-    if (!started) {
-      els.btnSeeSayMic.classList.remove('listening');
-      els.seeSayMicLabel.textContent = '点我开口说';
-    }
   }
 
-  // ================= 模式 2：听音寻宝（3选1 + 三明治中英同步，专为学龄前降难） =================
+  // ================= 模式 2：听音寻宝（3选1 + 三明治中英同步） =================
   function shuffle(arr) {
     const copy = arr.slice();
     for (let i = copy.length - 1; i > 0; i--) {
@@ -428,7 +479,10 @@
       Avatar.setState('celebrating');
       launchConfetti();
       els.listenPromptPill.textContent = '太棒啦！全部寻宝通关！再来一轮！';
-      sayBilingual('哇塞！你把这一组的宝贝全找出来啦！太厉害了！', 'Good job! Super star!');
+      sayBilingual('哇塞，你把这一组的宝贝全找出来啦，太厉害了！', 'Good job! Super star!', {
+        zhAudio: 'audio/common/listen_win_zh.mp3',
+        enAudio: 'audio/common/listen_win_en.mp3'
+      });
       listenIndex = 0;
       listenQueue = shuffle(currentLesson.items || []);
     }
@@ -439,7 +493,6 @@
     els.btnListenNext.classList.add('hidden');
     els.listenRoundInfo.textContent = `第 ${listenIndex + 1} / ${listenQueue.length} 关`;
 
-    // 每次展示 3 张大图，5-6岁孩子一眼看清无压力
     const distractors = shuffle(currentLesson.items.filter((x) => x.id !== listenTarget.id)).slice(0, 2);
     listenOptions = shuffle([listenTarget].concat(distractors));
 
@@ -457,9 +510,13 @@
       els.treasureGrid.appendChild(btn);
     });
 
-    const promptZh = `找一找「${listenTarget.zh}」在哪里呀？点一点 ${listenTarget.en}！`;
+    const promptZh = `小朋友，快找找${listenTarget.zh}藏在哪里呀`;
     els.listenPromptPill.textContent = `找一找：${listenTarget.en}（${listenTarget.zh}）`;
-    sayBilingual(promptZh, `${listenTarget.en}!`, { sandwich: true });
+    sayBilingual(promptZh, `${listenTarget.en}!`, {
+      sandwich: true,
+      zhAudio: `audio/zh_find/${listenTarget.id}.mp3`,
+      enAudio: `audio/en_short/${listenTarget.id}.mp3`
+    });
   }
 
   function handleListenChoice(chosen, btnEl) {
@@ -470,7 +527,11 @@
       els.btnListenNext.classList.remove('hidden');
       rewardChild(1, listenTarget.id);
       els.listenPromptPill.textContent = `找对啦！${listenTarget.zh}就是 ${listenTarget.en}！★ +1`;
-      sayBilingual(`找对啦！这就是${listenTarget.zh}！`, `Yes! ${listenTarget.en}!`, { forceOrder: 'en-first' });
+      sayBilingual(`哇，太棒啦，找对${listenTarget.zh}啦！`, `${listenTarget.en}!`, {
+        forceOrder: 'en-first',
+        enAudio: `audio/en_short/${listenTarget.id}.mp3`,
+        zhAudio: randomPraiseAudio()
+      });
     } else {
       listenMisses++;
       SFX.gentleNudge();
@@ -480,8 +541,12 @@
       btnEl.classList.add('is-gentle-nudge');
 
       sayBilingual(
-        `哈哈，这是${chosen.zh}（${chosen.en}）呀！我们找的是${listenTarget.zh}：`,
-        `${listenTarget.en}!`
+        `哈哈点错没关系呀，这是${chosen.zh}，我们找找${listenTarget.zh}吧`,
+        `${listenTarget.en}!`,
+        {
+          zhAudio: 'audio/common/encourage_3.mp3',
+          enAudio: `audio/en_short/${listenTarget.id}.mp3`
+        }
       );
 
       if (listenMisses >= 2) {
@@ -491,7 +556,7 @@
     }
   }
 
-  // ================= 模式 3：生活小剧场（短中英同步 5幕剧场） =================
+  // ================= 模式 3：生活小剧场（5幕中英同步真人感配音） =================
   function startRoleplay() {
     roleplayStep = 0;
     roleplayDone = false;
@@ -518,7 +583,7 @@
     `;
 
     els.roleplayChoices.innerHTML = '';
-    stepData.choices.forEach((choice) => {
+    stepData.choices.forEach((choice, ci) => {
       const card = document.createElement('button');
       card.type = 'button';
       card.className = 'roleplay-choice-card';
@@ -527,43 +592,51 @@
         <div class="choice-en">${choice.labelEn}</div>
         <div class="choice-zh">${choice.labelZh}</div>
       `;
-      card.addEventListener('click', () => handleRoleplaySelection(choice));
+      card.addEventListener('click', () => handleRoleplaySelection(choice, ci));
       els.roleplayChoices.appendChild(card);
     });
 
-    sayBilingual(stepData.promptZh, stepData.promptEn);
+    sayBilingual(stepData.promptZh, stepData.promptEn, {
+      zhAudio: `audio/rp/${currentLesson.id}_${roleplayStep}_zh.mp3`,
+      enAudio: `audio/rp/${currentLesson.id}_${roleplayStep}_en.mp3`
+    });
   }
 
-  function handleRoleplaySelection(choice) {
+  function handleRoleplaySelection(choice, choiceIdx) {
     if (roleplayDone) return;
     SFX.pop();
     const rp = currentLesson.roleplay;
     const isLast = roleplayStep >= rp.steps.length - 1;
+    const ci = typeof choiceIdx === 'number' ? choiceIdx : 0;
 
     els.roleplaySceneBox.innerHTML = `
       <div class="scene-line-en">${choice.replyEn}</div>
       <div class="scene-line-zh">${choice.replyZh}</div>
     `;
 
+    const audioOpts = {
+      forceOrder: 'en-first',
+      enAudio: `audio/rp/${currentLesson.id}_${roleplayStep}_c${ci}_en.mp3`,
+      zhAudio: `audio/rp/${currentLesson.id}_${roleplayStep}_c${ci}_zh.mp3`
+    };
+
     if (isLast) {
       roleplayDone = true;
       rewardChild(2);
       SFX.celebrate();
       els.btnRoleplayRestart.classList.remove('hidden');
-      sayBilingual(choice.replyZh, choice.replyEn, { forceOrder: 'en-first' });
+      sayBilingual(choice.replyZh, choice.replyEn, audioOpts);
     } else {
       Avatar.setState('celebrating');
-      sayBilingual(choice.replyZh, choice.replyEn, {
-        forceOrder: 'en-first',
-        onEnd: () => {
-          setTimeout(() => {
-            if (currentMode === 'roleplay' && !roleplayDone) {
-              roleplayStep++;
-              renderRoleplayStep();
-            }
-          }, 550);
-        }
-      });
+      audioOpts.onEnd = () => {
+        setTimeout(() => {
+          if (currentMode === 'roleplay' && !roleplayDone) {
+            roleplayStep++;
+            renderRoleplayStep();
+          }
+        }, 500);
+      };
+      sayBilingual(choice.replyZh, choice.replyEn, audioOpts);
     }
   }
 
@@ -573,41 +646,41 @@
     const stepData = rp.steps[roleplayStep];
     if (!stepData) return;
 
-    if (Speech.isListening()) {
-      Speech.stopListening();
-      els.btnRoleplayMic.classList.remove('listening');
-      els.roleplayMicLabel.textContent = '也可以直接说出来哦';
+    if (Speech.isRecording()) {
+      Speech.stopRecordingSession();
       return;
     }
 
-    Speech.startListening({
-      lang: 'en-US',
+    Speech.startRecordingSession({
+      lang: 'zh-CN',
       onStart: () => {
         els.btnRoleplayMic.classList.add('listening');
-        els.roleplayMicLabel.textContent = '正在听你演出...';
+        els.roleplayMicLabel.textContent = '正在输入音频 00:00 · 点一下说完';
       },
-      onResult: (transcript, alts) => {
-        els.btnRoleplayMic.classList.remove('listening');
-        els.roleplayMicLabel.textContent = '也可以直接说出来哦';
-        const candidates = [transcript].concat(alts || []);
-        const hit = stepData.choices.find((c) =>
+      onVolume: (level, elapsedSec) => {
+        updateMicWaveVisual(els.btnRoleplayMic, els.roleplayMicLabel, level, elapsedSec);
+      },
+      onPermissionDenied: (msg) => {
+        resetMicButtonVisual(els.btnRoleplayMic, els.roleplayMicLabel, '按一下语音演出');
+        setBubble(stepData.promptEn, msg);
+      },
+      onComplete: (res) => {
+        resetMicButtonVisual(els.btnRoleplayMic, els.roleplayMicLabel, '按一下语音演出');
+        const candidates = [res.transcript].concat(res.alternatives || []);
+        const hitIdx = stepData.choices.findIndex((c) =>
           candidates.some((t) => Speech.isFuzzyMatch(t, (c.accepted || []).concat([c.labelEn, c.labelZh])))
         );
-        if (hit) {
-          handleRoleplaySelection(hit);
-        } else if (transcript && transcript.trim()) {
-          handleRoleplaySelection(stepData.choices[0]);
+        if (hitIdx >= 0) {
+          handleRoleplaySelection(stepData.choices[hitIdx], hitIdx);
+        } else if (res.transcript || res.hasRealVoice) {
+          handleRoleplaySelection(stepData.choices[0], 0);
         } else {
           Avatar.setState('encouraging');
-          sayBilingual('点上面两张大图就可以继续演小剧场哦！', stepData.promptEn);
+          sayBilingual('刚刚好像没录到声音哦，大声再说一次，或者直接点上面的图片吧！', stepData.promptEn, {
+            zhAudio: 'audio/common/recorded_silent_zh.mp3',
+            enAudio: `audio/rp/${currentLesson.id}_${roleplayStep}_en.mp3`
+          });
         }
-      },
-      onUnsupported: () => {
-        sayBilingual('直接点击上面的图片卡片就能继续演小剧场啦！', '');
-      },
-      onError: () => {
-        els.btnRoleplayMic.classList.remove('listening');
-        els.roleplayMicLabel.textContent = '也可以直接说出来哦';
       }
     });
   }
@@ -629,7 +702,10 @@
     if (!els.chatLog.children.length) {
       const buddy = Avatar.getBuddyInfo(settings.buddy);
       appendChatMsg('buddy', buddy.greetingEn, buddy.greetingZh);
-      sayBilingual(buddy.greetingZh, buddy.greetingEn);
+      sayBilingual(buddy.greetingZh, buddy.greetingEn, {
+        zhAudio: `audio/common/${settings.buddy}_hello_zh.mp3`,
+        enAudio: `audio/common/${settings.buddy}_hello_en.mp3`
+      });
     }
     renderCameraColorSwatches();
   }
@@ -645,7 +721,10 @@
       btn.addEventListener('click', () => {
         SFX.pop();
         appendChatMsg('buddy', c.en, c.zh);
-        sayBilingual(c.zh, c.en);
+        sayBilingual(c.zh, c.en, {
+          zhAudio: `audio/zh/${c.id}.mp3`,
+          enAudio: `audio/en/${c.id}.mp3`
+        });
         rewardChild(1);
       });
       els.cameraColorPicks.appendChild(btn);
@@ -658,7 +737,7 @@
       return;
     }
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-      els.chatFeedback.textContent = '当前浏览器暂不支持开启摄像头，换用手机 Safari / Chrome 打开 HTTPS 链接即可使用！';
+      els.chatFeedback.textContent = '当前浏览器暂不支持开启摄像头，请用手机自带 Safari / Chrome 打开！';
       return;
     }
     navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false })
@@ -666,10 +745,10 @@
         cameraStream = stream;
         els.cameraVideo.srcObject = stream;
         els.cameraPanel.classList.remove('hidden');
-        const msgZh = '哇！把玩具或水果举到镜头前吧！点一下它是什么颜色，我们一起念英文！';
+        const msgZh = '哇，把你的玩具或者水果举到镜头前给我看看吧，点一下它的颜色哦！';
         const msgEn = 'Show me! What color?';
         appendChatMsg('buddy', msgEn, msgZh);
-        sayBilingual(msgZh, msgEn);
+        sayBilingual(msgZh, msgEn, { zhAudio: 'audio/common/camera_zh.mp3' });
       })
       .catch(() => {
         els.chatFeedback.textContent = '未开启摄像头权限，没关系，点上面话题小按钮继续聊吧！';
@@ -686,43 +765,71 @@
   }
 
   function startFreeChatListen() {
-    if (Speech.isListening()) {
-      Speech.stopListening();
-      els.btnChatMic.classList.remove('listening');
-      els.chatMicLabel.textContent = '按一下开始说话';
+    if (Speech.isRecording()) {
+      Speech.stopRecordingSession();
       return;
     }
 
-    Speech.startListening({
-      lang: 'en-US',
+    Speech.startRecordingSession({
+      lang: 'zh-CN', // 中文识别模式同时支持中文词和常见英文单词（apple/cat/car/hello）
       onStart: () => {
         els.btnChatMic.classList.add('listening');
-        els.chatMicLabel.textContent = '正在听你说话...';
-        els.chatFeedback.textContent = '试着说：Apple / Panda / Car / Red / Jump / Milk';
+        els.chatMicLabel.textContent = '正在输入音频 00:00 · 点一下说完';
+        els.chatFeedback.textContent = '正在录音中... 可以说“苹果、大象、小汽车”或“Apple、Hello”！';
+      },
+      onVolume: (level, elapsedSec) => {
+        updateMicWaveVisual(els.btnChatMic, els.chatMicLabel, level, elapsedSec);
       },
       onInterim: (t) => {
-        if (t) els.chatFeedback.textContent = `听到啦：“${t}”`;
+        if (t) els.chatFeedback.textContent = `实时识别中：“${t}”`;
       },
-      onResult: (transcript) => {
-        els.btnChatMic.classList.remove('listening');
-        els.chatMicLabel.textContent = '按一下开始说话';
-        const clean = (transcript || '').trim();
-        if (!clean) {
-          els.chatFeedback.textContent = '没听清声音哦，点上面的话题小按钮，或者靠近话筒再说一次！';
-          return;
+      onPermissionDenied: (msg) => {
+        resetMicButtonVisual(els.btnChatMic, els.chatMicLabel, '按一下开始说话');
+        els.chatFeedback.textContent = msg;
+      },
+      onComplete: (res) => {
+        resetMicButtonVisual(els.btnChatMic, els.chatMicLabel, '按一下开始说话');
+
+        if (res.audioUrl) {
+          lastChatRecordingUrl = res.audioUrl;
+          els.btnChatPlayMyVoice.classList.remove('hidden');
         }
-        appendChatMsg('kid', `🗣️ ${clean}`, '');
-        const reply = FreeChat.generateReply(clean);
-        appendChatMsg('buddy', reply.en, reply.zh);
-        sayBilingual(reply.zh, reply.en);
-        if (reply.matched) rewardChild(1);
-      },
-      onUnsupported: () => {
-        els.chatFeedback.textContent = '当前浏览器不支持语音识别，可以点上面的话题小按钮跟小伙伴互动哦！';
-      },
-      onError: () => {
-        els.btnChatMic.classList.remove('listening');
-        els.chatMicLabel.textContent = '按一下开始说话';
+
+        const clean = (res.transcript || '').trim();
+        if (clean) {
+          els.chatFeedback.textContent = `我听到啦：「${clean}」`;
+          appendChatMsg('kid', `🗣️ ${clean}`, '');
+          const reply = FreeChat.generateReply(clean);
+          appendChatMsg('buddy', reply.en, reply.zh);
+
+          // 如果命中了 76 词库之一，直接播放该词真人神经配音
+          const matchedItemId = reply.itemId || '';
+          sayBilingual(reply.zh, reply.en, {
+            zhAudio: matchedItemId ? `audio/zh/${matchedItemId}.mp3` : randomPraiseAudio(),
+            enAudio: matchedItemId ? `audio/en/${matchedItemId}.mp3` : ''
+          });
+          if (reply.matched) rewardChild(1, matchedItemId || undefined);
+        } else if (res.hasRealVoice) {
+          const sec = (res.voicedMs / 1000).toFixed(1);
+          els.chatFeedback.textContent = `已录到清晰语音（${sec}秒），可点「▶ 回放我的声音」听听看！`;
+          appendChatMsg('kid', `🎤 语音消息（${sec}秒）`, '');
+          // 随机挑一个当前课程里的词带孩子互动
+          const items = currentLesson.items || [];
+          const pick = items[Math.floor(Math.random() * items.length)];
+          const zhMsg = pick ? `录到你响亮的声音啦！顺便跟我读一遍${pick.zh}吧：` : '录到你响亮的声音啦，真勇敢！';
+          const enMsg = pick ? `${pick.en}! ${pick.en}!` : 'Good job!';
+          appendChatMsg('buddy', enMsg, zhMsg);
+          sayBilingual(zhMsg, enMsg, {
+            zhAudio: 'audio/common/recorded_ok_zh.mp3',
+            enAudio: pick ? `audio/en/${pick.id}.mp3` : ''
+          });
+          rewardChild(1);
+        } else {
+          els.chatFeedback.textContent = '刚刚录音里没有声音哦，靠近手机大声再说一次吧！';
+          sayBilingual('刚刚好像没录到声音哦，靠近手机大声再说一遍吧', '', {
+            zhAudio: 'audio/common/recorded_silent_zh.mp3'
+          });
+        }
       }
     });
   }
@@ -752,8 +859,8 @@
         tile.addEventListener('click', () => {
           SFX.pop();
           Speech.speakSegments([
-            { lang: 'zh', text: item.zh },
-            { lang: 'en', text: item.en }
+            { lang: 'zh', text: item.zh, audio: `audio/zh/${item.id}.mp3` },
+            { lang: 'en', text: item.en, audio: `audio/en/${item.id}.mp3` }
           ]);
         });
       }
@@ -797,11 +904,11 @@
     const enVoices = allVoices.filter((v) => v.lang && v.lang.toLowerCase().startsWith('en'));
 
     function fill(selectEl, list, selectedURI) {
-      selectEl.innerHTML = '<option value="">自动优选童趣自然音色</option>';
+      selectEl.innerHTML = '<option value="">内置真人感 AI 童趣配音（推荐）</option>';
       list.forEach((v) => {
         const opt = document.createElement('option');
         opt.value = v.voiceURI;
-        opt.textContent = `${v.name} (${v.lang})`;
+        opt.textContent = `系统音色：${v.name} (${v.lang})`;
         if (v.voiceURI === selectedURI) opt.selected = true;
         selectEl.appendChild(opt);
       });
@@ -830,8 +937,8 @@
     els.selectTimerLimit.value = String(settings.timerLimitMinutes);
 
     els.sttSupportHint.textContent = Speech.hasSTT
-      ? '当前浏览器支持麦克风跟读识别'
-      : '当前浏览器暂不支持麦克风自动识别，已启用“我读出来啦”鼓励过关模式';
+      ? '当前浏览器支持实时录音 + 语音转文字识别'
+      : '当前浏览器支持实时麦克风录音与音量波形回放（暂不支持自动转文字）';
 
     const totalWords = lessons.reduce((acc, p) => acc + (p.items ? p.items.length : 0), 0);
     els.parentStats.innerHTML = `
@@ -849,11 +956,11 @@
     if (!mins || mins <= 0) return;
 
     restTimerHandle = setTimeout(() => {
-      Speech.stopListening();
+      Speech.stopRecordingSession();
       const buddy = Avatar.getBuddyInfo(settings.buddy);
       els.restMessage.textContent = `${buddy.name}提醒你：已经玩了 ${mins} 分钟啦！眼睛需要看看远处休息一下，明天再来奇趣森林玩吧！`;
       els.modalRest.classList.remove('hidden');
-      sayBilingual(els.restMessage.textContent, 'Rest your eyes! Bye-bye!');
+      sayBilingual(els.restMessage.textContent, 'Bye-bye!', { zhAudio: 'audio/common/rest_zh.mp3' });
     }, mins * 60 * 1000);
   }
 
@@ -910,9 +1017,11 @@
         if (els.welcomeOverlay) els.welcomeOverlay.classList.add('hidden');
         const buddy = Avatar.getBuddyInfo(settings.buddy);
         sayBilingual(buddy.greetingZh, buddy.greetingEn, {
+          zhAudio: `audio/common/${settings.buddy}_hello_zh.mp3`,
+          enAudio: `audio/common/${settings.buddy}_hello_en.mp3`,
           onEnd: () => {
             if (currentMode === 'see-say') {
-              setTimeout(() => speakCurrentSeeSayCard(false), 350);
+              setTimeout(() => speakCurrentSeeSayCard(false), 300);
             }
           }
         });
@@ -955,7 +1064,10 @@
       renderSeeSayCard(true);
     });
     els.btnSeeSayMic.addEventListener('click', startSeeSayListen);
-    els.btnSeeSayDone.addEventListener('click', celebrateSeeSayItem);
+    els.btnPlayMyVoice.addEventListener('click', () => {
+      if (lastSeeSayRecordingUrl) Speech.playRecordedBlobUrl(lastSeeSayRecordingUrl);
+    });
+    els.btnSeeSayDone.addEventListener('click', () => celebrateSeeSayItem());
 
     // 听音寻宝
     els.btnListenRepeat.addEventListener('click', () => { SFX.pop(); Speech.replayLast(false); });
@@ -970,11 +1082,18 @@
       const btn = e.target.closest('[data-topic]');
       if (!btn) return;
       SFX.pop();
-      const reply = FreeChat.getTopicReply(btn.getAttribute('data-topic'));
+      const topicKey = btn.getAttribute('data-topic');
+      const reply = FreeChat.getTopicReply(topicKey);
       appendChatMsg('buddy', reply.en, reply.zh);
-      sayBilingual(reply.zh, reply.en);
+      sayBilingual(reply.zh, reply.en, {
+        zhAudio: `audio/chat/${topicKey}_zh.mp3`,
+        enAudio: `audio/chat/${topicKey}_en.mp3`
+      });
     });
     els.btnChatMic.addEventListener('click', startFreeChatListen);
+    els.btnChatPlayMyVoice.addEventListener('click', () => {
+      if (lastChatRecordingUrl) Speech.playRecordedBlobUrl(lastChatRecordingUrl);
+    });
     els.btnToggleCamera.addEventListener('click', toggleCamera);
     els.btnCloseCamera.addEventListener('click', closeCamera);
 
@@ -1011,8 +1130,8 @@
     });
     els.btnTestVoice.addEventListener('click', () => {
       Speech.speakSegments([
-        { lang: 'zh', text: '嗨小朋友，这是中文引导声音！红红的苹果叫做：' },
-        { lang: 'en', text: 'Apple! Red apple!' }
+        { lang: 'zh', text: '哇，你看，这是红彤彤脆脆的苹果呀，来跟我一起念吧', audio: 'audio/zh/apple.mp3' },
+        { lang: 'en', text: 'Apple! Apple!', audio: 'audio/en/apple.mp3' }
       ]);
     });
     els.chkShowWord.addEventListener('change', (e) => {

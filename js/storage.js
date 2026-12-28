@@ -11,8 +11,8 @@ window.WonderStorage = (function () {
     ratio: 'enlightenment',  // 'enlightenment' | 'balanced' | 'immersion'
     zhVoiceURI: '',
     enVoiceURI: '',
-    enRate: 0.88,
-    pitch: 1.12,
+    enRate: 0.90,
+    pitch: 1.0,
     showWord: true,
     autoListen: false,
     sfxEnabled: true,

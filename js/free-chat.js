@@ -105,8 +105,9 @@ window.WonderFreeChat = (function () {
     const hitItem = findMatchingLessonItem(clean);
     if (hitItem) {
       return {
-        zh: `太棒啦！你说到${hitItem.zh}啦！英文叫 ${hitItem.en}！`,
-        en: `Yes! ${hitItem.en}! ${hitItem.en}!`,
+        zh: `太棒啦，你说到${hitItem.zh}啦！来跟我念一遍：`,
+        en: `${hitItem.en}! ${hitItem.en}!`,
+        itemId: hitItem.id,
         matched: true
       };
     }
