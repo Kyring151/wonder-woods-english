@@ -173,23 +173,82 @@
     Speech.speakSegments(segs, opts);
   }
 
-  // 驱动大按钮内部 5 根实时声波柱随真实麦克风音量跳动
-  function updateMicWaveVisual(btnEl, labelEl, level, elapsedSec) {
-    const bars = btnEl.querySelectorAll('.mic-wave-bars i');
-    const weights = [0.55, 0.9, 1.15, 0.85, 0.6];
-    bars.forEach((bar, i) => {
-      const jitter = 0.75 + Math.random() * 0.45;
-      const h = Math.round(6 + Math.min(1, level * weights[i] * jitter) * 18);
-      bar.style.height = `${h}px`;
+  // 驱动录音按钮内五个圆点随真实麦克风音量轻微脉动（原地波点，不改变按钮尺寸、不切卡片）
+  function updateMicWaveVisual(btnEl, labelEl, level) {
+    const dots = btnEl.querySelectorAll('.mic-wave-bars i');
+    const boost = 1 + Math.min(0.7, level * 0.9);
+    dots.forEach((dot, i) => {
+      const weight = i === 2 ? 1.15 : (i === 1 || i === 3 ? 1.05 : 0.95);
+      dot.style.width = `${Math.round(10 * boost * weight)}px`;
+      dot.style.height = `${Math.round(10 * boost * weight)}px`;
     });
-    const secStr = String(Math.floor(elapsedSec)).padStart(2, '0');
-    labelEl.textContent = `正在输入音频 00:${secStr} · 点一下说完`;
   }
 
   function resetMicButtonVisual(btnEl, labelEl, idleText) {
     btnEl.classList.remove('listening');
     labelEl.textContent = idleText;
-    btnEl.querySelectorAll('.mic-wave-bars i').forEach((b) => { b.style.height = '7px'; });
+    btnEl.querySelectorAll('.mic-wave-bars i').forEach((d) => {
+      d.style.width = '11px';
+      d.style.height = '11px';
+    });
+  }
+
+  // 全站按钮与卡片统一触感引擎：即时按压弹跳 + 手指水波纹 + 轻震动 + 清脆触感音
+  function initGlobalTactileFeedback() {
+    const selector = 'button, .picture-card, .treasure-option, .roleplay-choice-card, .sticker-tile, .topic-chip';
+
+    document.addEventListener('pointerdown', (e) => {
+      const target = e.target.closest(selector);
+      if (!target || target.disabled) return;
+
+      // 1. 实体按压形变（最短保持 130ms，快速轻点也清晰可见回弹）
+      target.classList.add('is-pressed');
+      target._pressTime = Date.now();
+
+      // 2. 触控点水波纹扩散
+      const rect = target.getBoundingClientRect();
+      const size = Math.max(rect.width, rect.height) * 0.65;
+      const ripple = document.createElement('span');
+      ripple.className = 'tap-ripple';
+      ripple.style.width = `${size}px`;
+      ripple.style.height = `${size}px`;
+      ripple.style.left = `${(e.clientX - rect.left) - size / 2}px`;
+      ripple.style.top = `${(e.clientY - rect.top) - size / 2}px`;
+      target.appendChild(ripple);
+      setTimeout(() => ripple.remove(), 450);
+
+      // 3. 手机轻震动 + 轻快按键音
+      if (navigator.vibrate) {
+        try { navigator.vibrate(14); } catch (err) {}
+      }
+      if (SFX && SFX.tap) SFX.tap();
+    }, { passive: true });
+
+    function releasePressed() {
+      const pressed = document.querySelectorAll('.is-pressed');
+      pressed.forEach((el) => {
+        const elapsed = Date.now() - (el._pressTime || 0);
+        const wait = Math.max(0, 125 - elapsed);
+        setTimeout(() => el.classList.remove('is-pressed'), wait);
+      });
+    }
+
+    document.addEventListener('pointerup', releasePressed, { passive: true });
+    document.addEventListener('pointercancel', releasePressed, { passive: true });
+  }
+
+  function playMyRecordingWithFeedback(btnEl, url) {
+    if (!url || !btnEl) return;
+    Speech.playRecordedBlobUrl(url, {
+      onStart: () => {
+        btnEl.classList.add('is-playing');
+        btnEl.textContent = '🔊 正在回放...';
+      },
+      onEnd: () => {
+        btnEl.classList.remove('is-playing');
+        btnEl.textContent = '▶ 回放我的声音';
+      }
+    });
   }
 
   function updateStarsUI() {
@@ -395,8 +454,7 @@
       lang: 'en-US',
       onStart: () => {
         els.btnSeeSayMic.classList.add('listening');
-        els.seeSayMicLabel.textContent = '正在输入音频 00:00 · 点一下说完';
-        els.seeSayFeedback.textContent = `正在录音，大声说出 ${item.en}（说完自动停或再点一次）`;
+        els.seeSayFeedback.textContent = `正在录入语音……请说出 ${item.en}（再点一下结束）`;
       },
       onVolume: (level, elapsedSec) => {
         updateMicWaveVisual(els.btnSeeSayMic, els.seeSayMicLabel, level, elapsedSec);
@@ -655,7 +713,6 @@
       lang: 'zh-CN',
       onStart: () => {
         els.btnRoleplayMic.classList.add('listening');
-        els.roleplayMicLabel.textContent = '正在输入音频 00:00 · 点一下说完';
       },
       onVolume: (level, elapsedSec) => {
         updateMicWaveVisual(els.btnRoleplayMic, els.roleplayMicLabel, level, elapsedSec);
@@ -774,8 +831,7 @@
       lang: 'zh-CN', // 中文识别模式同时支持中文词和常见英文单词（apple/cat/car/hello）
       onStart: () => {
         els.btnChatMic.classList.add('listening');
-        els.chatMicLabel.textContent = '正在输入音频 00:00 · 点一下说完';
-        els.chatFeedback.textContent = '正在录音中... 可以说“苹果、大象、小汽车”或“Apple、Hello”！';
+        els.chatFeedback.textContent = '正在录入语音……说完停顿一下或再点一次结束';
       },
       onVolume: (level, elapsedSec) => {
         updateMicWaveVisual(els.btnChatMic, els.chatMicLabel, level, elapsedSec);
@@ -1065,7 +1121,7 @@
     });
     els.btnSeeSayMic.addEventListener('click', startSeeSayListen);
     els.btnPlayMyVoice.addEventListener('click', () => {
-      if (lastSeeSayRecordingUrl) Speech.playRecordedBlobUrl(lastSeeSayRecordingUrl);
+      playMyRecordingWithFeedback(els.btnPlayMyVoice, lastSeeSayRecordingUrl);
     });
     els.btnSeeSayDone.addEventListener('click', () => celebrateSeeSayItem());
 
@@ -1092,7 +1148,7 @@
     });
     els.btnChatMic.addEventListener('click', startFreeChatListen);
     els.btnChatPlayMyVoice.addEventListener('click', () => {
-      if (lastChatRecordingUrl) Speech.playRecordedBlobUrl(lastChatRecordingUrl);
+      playMyRecordingWithFeedback(els.btnChatPlayMyVoice, lastChatRecordingUrl);
     });
     els.btnToggleCamera.addEventListener('click', toggleCamera);
     els.btnCloseCamera.addEventListener('click', closeCamera);
@@ -1130,8 +1186,8 @@
     });
     els.btnTestVoice.addEventListener('click', () => {
       Speech.speakSegments([
-        { lang: 'zh', text: '哇，你看，这是红彤彤脆脆的苹果呀，来跟我一起念吧', audio: 'audio/zh/apple.mp3' },
-        { lang: 'en', text: 'Apple! Apple!', audio: 'audio/en/apple.mp3' }
+        { lang: 'zh', text: '这是红红脆脆的苹果，跟我一起读', audio: 'audio/zh/apple.mp3' },
+        { lang: 'en', text: 'Apple. Apple.', audio: 'audio/en/apple.mp3' }
       ]);
     });
     els.chkShowWord.addEventListener('change', (e) => {
@@ -1178,6 +1234,7 @@
   }
 
   function init() {
+    initGlobalTactileFeedback();
     Avatar.init(settings.buddy);
     renderBuddyBadge();
     populateLessonSelect();

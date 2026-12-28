@@ -731,44 +731,51 @@ html, body {
   align-items: center;
   justify-content: center;
   gap: 10px;
-  padding: 15px 32px;
+  min-width: 216px;
+  min-height: 58px;
+  padding: 14px 28px;
   border-radius: 999px;
   border: 3px solid var(--accent-coral-deep);
   background: linear-gradient(180deg, #FF8E7E 0%, var(--accent-coral) 100%);
   color: #FFFFFF;
-  font-size: 20px;
+  font-size: 19px;
   font-weight: 800;
   cursor: pointer;
   box-shadow: 0 6px 0 var(--accent-coral-deep);
-  transition: transform 0.12s ease, box-shadow 0.12s ease;
+  transition: transform 0.1s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.1s ease, background 0.18s ease;
 }
 
 .big-mic-btn.compact {
-  padding: 12px 24px;
+  min-width: 192px;
+  min-height: 50px;
+  padding: 11px 22px;
   font-size: 17px;
 }
 
 .big-mic-btn:active {
-  transform: translateY(4px);
+  transform: translateY(4px) scale(0.96);
   box-shadow: 0 2px 0 var(--accent-coral-deep);
 }
 
 .big-mic-btn.listening {
-  background: linear-gradient(180deg, #FF5E6C 0%, #E03546 100%);
-  border-color: #B31F2E;
-  box-shadow: 0 6px 0 #B31F2E, 0 0 0 10px rgba(255, 94, 108, 0.22);
-  animation: micPulse 1.05s ease-in-out infinite;
+  background: linear-gradient(180deg, #FF707D 0%, #E84354 100%);
+  border-color: #BA2636;
+  box-shadow: 0 6px 0 #BA2636, 0 0 0 8px rgba(255, 112, 125, 0.22);
+  animation: micPulse 1.15s ease-in-out infinite;
 }
 
-.big-mic-btn.listening .mic-glyph {
+/* 录音态：原地把按钮内容替换为柔和跳动的五个圆点（•••••），不切卡片、不撑破布局 */
+.big-mic-btn.listening .mic-glyph,
+.big-mic-btn.listening span[id$="-mic-label"] {
   display: none;
 }
 
 .mic-wave-bars {
   display: none;
   align-items: center;
-  gap: 4px;
-  height: 22px;
+  justify-content: center;
+  gap: 10px;
+  height: 24px;
 }
 
 .big-mic-btn.listening .mic-wave-bars {
@@ -777,33 +784,95 @@ html, body {
 
 .mic-wave-bars i {
   display: block;
-  width: 4px;
-  height: 7px;
-  border-radius: 99px;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
   background: #FFFFFF;
-  transition: height 0.06s linear;
+  animation: dotWave 1.1s ease-in-out infinite;
+  transition: transform 0.08s ease;
+}
+
+.mic-wave-bars i:nth-child(2) { animation-delay: 0.14s; }
+.mic-wave-bars i:nth-child(3) { animation-delay: 0.28s; }
+.mic-wave-bars i:nth-child(4) { animation-delay: 0.42s; }
+.mic-wave-bars i:nth-child(5) { animation-delay: 0.56s; }
+
+@keyframes dotWave {
+  0%, 100% { transform: translateY(0) scale(0.85); opacity: 0.65; }
+  50% { transform: translateY(-5px) scale(1.18); opacity: 1; }
 }
 
 .replay-mine-btn {
-  border: 2px solid #B7DDFC;
+  border: 2px solid #9ACDF7;
   background: #EBF7FF;
-  color: #1F5C96;
+  color: #1B568E;
   font-size: 15px;
   font-weight: 800;
-  padding: 12px 16px;
+  padding: 12px 18px;
   border-radius: 999px;
   cursor: pointer;
-  box-shadow: 0 4px 0 #A5D0F5;
+  box-shadow: 0 5px 0 #95C4EC;
+  transition: transform 0.1s ease, box-shadow 0.1s ease, background 0.18s ease, color 0.18s ease;
 }
 
-.replay-mine-btn:active {
-  transform: translateY(3px);
-  box-shadow: 0 1px 0 #A5D0F5;
+.replay-mine-btn.is-playing {
+  background: linear-gradient(180deg, #6AB8FF 0%, #4193E8 100%);
+  border-color: #2770BD;
+  color: #FFFFFF;
+  box-shadow: 0 5px 0 #2770BD, 0 0 0 6px rgba(90, 169, 255, 0.28);
+  animation: playingGlow 0.9s ease-in-out infinite;
+}
+
+@keyframes playingGlow {
+  0%, 100% { box-shadow: 0 5px 0 #2770BD, 0 0 0 3px rgba(90, 169, 255, 0.32); }
+  50% { box-shadow: 0 5px 0 #2770BD, 0 0 0 10px rgba(90, 169, 255, 0.12); }
+}
+
+/* 全站统一物理按键触感（解决手机端点击无手感问题） */
+button,
+.picture-card,
+.treasure-option,
+.roleplay-choice-card,
+.sticker-tile,
+.topic-chip {
+  position: relative;
+  overflow: hidden;
+  touch-action: manipulation;
+  -webkit-touch-callout: none;
+}
+
+.is-pressed {
+  transform: translateY(4px) scale(0.94) !important;
+  box-shadow: 0 1px 0 rgba(120, 90, 50, 0.25) !important;
+  filter: brightness(0.95);
+  transition: transform 0.06s ease-out, box-shadow 0.06s ease-out !important;
+}
+
+.picture-card.is-pressed {
+  transform: translateY(5px) scale(0.96) !important;
+  box-shadow: 0 3px 0 #EED19F !important;
+}
+
+.tap-ripple {
+  position: absolute;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.55);
+  pointer-events: none;
+  transform: scale(0);
+  animation: rippleSpread 0.42s ease-out forwards;
+  z-index: 10;
+}
+
+@keyframes rippleSpread {
+  to {
+    transform: scale(2.8);
+    opacity: 0;
+  }
 }
 
 @keyframes micPulse {
-  0%, 100% { box-shadow: 0 6px 0 #B31F2E, 0 0 0 4px rgba(255, 94, 108, 0.28); }
-  50% { box-shadow: 0 6px 0 #B31F2E, 0 0 0 14px rgba(255, 94, 108, 0.12); }
+  0%, 100% { box-shadow: 0 6px 0 #BA2636, 0 0 0 4px rgba(255, 112, 125, 0.3); }
+  50% { box-shadow: 0 6px 0 #BA2636, 0 0 0 13px rgba(255, 112, 125, 0.12); }
 }
 
 .gentle-pass-btn {
@@ -1528,6 +1597,8 @@ html, body {
   }
 
   .big-mic-btn {
+    min-width: 196px;
+    min-height: 52px;
     font-size: 17px;
     padding: 12px 22px;
   }

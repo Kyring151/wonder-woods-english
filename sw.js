@@ -1,31 +1,7 @@
-// 轻量 Service Worker：仅在 HTTPS / localhost 生效，用于 GitHub Pages 离线加速
-const CACHE_NAME = 'wonder-woods-v3';
-const ASSETS = [
-  './',
-  './index.html',
-  './manifest.json',
-  './css/style.css',
-  './data/art-library.js',
-  './data/art-library-nature.js',
-  './data/art-library-extra.js',
-  './data/lessons/fruits.js',
-  './data/lessons/animals.js',
-  './data/lessons/colors.js',
-  './data/lessons/vehicles.js',
-  './data/lessons/body-actions.js',
-  './data/lessons/food-life.js',
-  './js/storage.js',
-  './js/sfx.js',
-  './js/avatar-renderer.js',
-  './js/speech-engine.js',
-  './js/free-chat.js',
-  './js/app.js'
-];
+// Network-First Service Worker：有网时始终拉取最新版本，断网时回退离线缓存
+const CACHE_NAME = 'wonder-woods-v4';
 
-self.addEventListener('install', (event) => {
-  event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(ASSETS)).catch(() => {})
-  );
+self.addEventListener('install', () => {
   self.skipWaiting();
 });
 
@@ -41,8 +17,14 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
   event.respondWith(
-    caches.match(event.request).then((cached) => {
-      return cached || fetch(event.request).catch(() => cached);
-    })
+    fetch(event.request)
+      .then((res) => {
+        if (res && res.status === 200 && event.request.url.startsWith(self.location.origin)) {
+          const clone = res.clone();
+          caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone)).catch(() => {});
+        }
+        return res;
+      })
+      .catch(() => caches.match(event.request))
   );
 });

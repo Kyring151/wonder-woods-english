@@ -34,6 +34,11 @@ window.WonderSFX = (function () {
   }
 
   return {
+    tap() {
+      // 清脆柔和的物理按键触感音
+      tone(620, 0, 0.045, 'sine', 0.08);
+      tone(840, 0.015, 0.035, 'triangle', 0.05);
+    },
     pop() {
       tone(520, 0, 0.09, 'sine', 0.12);
       tone(680, 0.04, 0.08, 'sine', 0.1);

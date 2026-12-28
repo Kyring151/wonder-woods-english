@@ -6,10 +6,10 @@
   <meta name="theme-color" content="#FFF7E8" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <title>奇趣森林英语启蒙 · Wonder Woods English</title>
-  <link rel="manifest" href="manifest.json" />
-  <link rel="stylesheet" href="css/style.css" />
+  <link rel="manifest" href="manifest.json?v=4" />
+  <link rel="stylesheet" href="css/style.css?v=4" />
 </head>
-<body>
+<body ontouchstart="">
   <!-- 手机端首次点击唤醒语音层（解决 iOS/Android 浏览器默认静音限制） -->
   <div id="welcome-overlay" class="welcome-overlay">
     <div class="welcome-card">
@@ -369,21 +369,21 @@
     <canvas id="confetti-canvas" class="confetti-canvas" aria-hidden="true"></canvas>
   </div>
 
-  <!-- 数据与模块脚本（非 ES Module，确保双击 file:// 与 GitHub Pages 均可零配置运行） -->
-  <script src="data/art-library.js"></script>
-  <script src="data/art-library-nature.js"></script>
-  <script src="data/art-library-extra.js"></script>
-  <script src="data/lessons/fruits.js"></script>
-  <script src="data/lessons/animals.js"></script>
-  <script src="data/lessons/colors.js"></script>
-  <script src="data/lessons/vehicles.js"></script>
-  <script src="data/lessons/body-actions.js"></script>
-  <script src="data/lessons/food-life.js"></script>
-  <script src="js/storage.js"></script>
-  <script src="js/sfx.js"></script>
-  <script src="js/avatar-renderer.js"></script>
-  <script src="js/speech-engine.js"></script>
-  <script src="js/free-chat.js"></script>
-  <script src="js/app.js"></script>
+  <!-- 数据与模块脚本（带版本号防手机旧缓存） -->
+  <script src="data/art-library.js?v=4"></script>
+  <script src="data/art-library-nature.js?v=4"></script>
+  <script src="data/art-library-extra.js?v=4"></script>
+  <script src="data/lessons/fruits.js?v=4"></script>
+  <script src="data/lessons/animals.js?v=4"></script>
+  <script src="data/lessons/colors.js?v=4"></script>
+  <script src="data/lessons/vehicles.js?v=4"></script>
+  <script src="data/lessons/body-actions.js?v=4"></script>
+  <script src="data/lessons/food-life.js?v=4"></script>
+  <script src="js/storage.js?v=4"></script>
+  <script src="js/sfx.js?v=4"></script>
+  <script src="js/avatar-renderer.js?v=4"></script>
+  <script src="js/speech-engine.js?v=4"></script>
+  <script src="js/free-chat.js?v=4"></script>
+  <script src="js/app.js?v=4"></script>
 </body>
 </html>

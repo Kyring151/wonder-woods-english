@@ -262,12 +262,20 @@
     </svg>`
   });
 
-  // 统一课程词卡构造器：自然口语化中文（纯中文无夹杂英文，告别机器人腔）+ 纯正英文短词
+  // 统一课程词卡构造器：自然温柔、简短口语化的中文引导 + 清晰英文短词
+  let cardSeed = 0;
   window.makeLessonCard = function (cfg) {
     const en = cfg.en;
     const zh = cfg.zh;
     const cue = cfg.cue || zh;
     const shortEn = cfg.shortEn || `${en}!`;
+    const templates = [
+      `这是${cue}，跟我一起读`,
+      `你看，${cue}，来念一遍`,
+      `${cue}，我们一起说`,
+      `这是${zh}，跟我读一遍`
+    ];
+    const introZh = templates[cardSeed++ % templates.length];
     return {
       id: cfg.id,
       en: en,
@@ -278,24 +286,24 @@
       accepted: (cfg.accepted || []).concat([en.toLowerCase(), zh]),
       guide: {
         enlightenment: {
-          zh: `哇，你看，这是${cue}呀，来跟我一起念吧`,
-          en: `${en}! ${en}!`
+          zh: introZh,
+          en: `${en}. ${en}.`
         },
         balanced: {
-          zh: `${cue}，跟着我大声念哦`,
-          en: `${en}! ${shortEn}`
+          zh: `${zh}，跟我读`,
+          en: `${en}. ${shortEn}`
         },
         immersion: {
           zh: `${zh}`,
-          en: `${en}! ${shortEn}`
+          en: `${en}. ${shortEn}`
         }
       },
       listenPrompt: {
-        zh: `小朋友，快找找${zh}藏在哪里呀`,
-        en: `${en}!`
+        zh: `找一找，${zh}在哪里`,
+        en: `${en}`
       },
       praise: {
-        zh: `太棒啦，${zh}读得真好听！`,
+        zh: `真棒，${zh}读得很好听`,
         en: `Good job! ${en}!`
       }
     };

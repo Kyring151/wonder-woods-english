@@ -128,6 +128,8 @@ window.WonderSpeech = (function () {
     stopLipSync();
   }
 
+  const AUDIO_VER = 'v4';
+
   // 播放单个神经语音 MP3，失败时回调 false 触发自然 TTS 兜底
   function playAudioClip(url, playbackRate, token, onDone, onFail) {
     let settled = false;
@@ -145,7 +147,8 @@ window.WonderSpeech = (function () {
 
     sharedAudio.onended = () => finish(true);
     sharedAudio.onerror = () => finish(false);
-    sharedAudio.src = url;
+    const sep = url.includes('?') ? '&' : '?';
+    sharedAudio.src = `${url}${sep}${AUDIO_VER}`;
     try {
       sharedAudio.playbackRate = playbackRate || 1.0;
       if ('preservesPitch' in sharedAudio) sharedAudio.preservesPitch = true;
@@ -260,14 +263,34 @@ window.WonderSpeech = (function () {
     }
   }
 
-  function playRecordedBlobUrl(url) {
+  function playRecordedBlobUrl(url, callbacks) {
+    const cb = callbacks || {};
     if (!url) return;
     stopSpeaking();
     try {
-      if (playbackAudio) playbackAudio.pause();
+      if (playbackAudio) {
+        playbackAudio.onended = null;
+        playbackAudio.onerror = null;
+        playbackAudio.pause();
+      }
       playbackAudio = new Audio(url);
-      playbackAudio.play().catch(() => {});
-    } catch (e) {}
+      playbackAudio.playsInline = true;
+      if (cb.onStart) cb.onStart();
+      playbackAudio.onended = () => {
+        if (cb.onEnd) cb.onEnd();
+      };
+      playbackAudio.onerror = () => {
+        if (cb.onEnd) cb.onEnd();
+      };
+      const p = playbackAudio.play();
+      if (p && typeof p.catch === 'function') {
+        p.catch(() => {
+          if (cb.onEnd) cb.onEnd();
+        });
+      }
+    } catch (e) {
+      if (cb.onEnd) cb.onEnd();
+    }
   }
 
   // ================= 真实麦克风录音 + 实时声波 + 语音识别双轨引擎 =================
