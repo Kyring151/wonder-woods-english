@@ -1,5 +1,5 @@
 // Network-First Service Worker：有网时始终拉取最新版本，断网时回退离线缓存
-const CACHE_NAME = 'wonder-woods-v4';
+const CACHE_NAME = 'wonder-woods-v5';
 
 self.addEventListener('install', () => {
   self.skipWaiting();

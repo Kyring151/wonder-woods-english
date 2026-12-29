@@ -1,88 +1,37 @@
-// 双轨语音引擎：
-// 1. 输出侧：优先播放预合成的微软神经 AI 真人感配音 MP3（零机器人腔、全手机兼容），自定义课程自动降级到自然音调 Web Speech API
-// 2. 输入侧：真实麦克风录音（MediaRecorder + AudioContext 实时声波音量）+ 浏览器语音识别（SpeechRecognition）双轨协同
+// 统一真人感 AI 童趣配音引擎（中英同音色不切换）+ 按住说话真实录音与识别引擎
 window.WonderSpeech = (function () {
   const synth = window.speechSynthesis || null;
   const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition || null;
+  const AUDIO_VER = 'v5';
 
   // 复用单一 HTML5 Audio 实例，确保 iOS Safari / 手机微信 / Android Chrome 首次点击解锁后永不静音
   const sharedAudio = new Audio();
   sharedAudio.preload = 'auto';
   sharedAudio.playsInline = true;
 
-  let voices = [];
   let lipSyncInterval = null;
   let segmentWatchdog = null;
   let speakingQueueToken = 0;
   let lastSpokenSegments = [];
-  let onVoicesReadyCallbacks = [];
 
-  // 真实录音会话状态
   let recSession = null;
   let playbackAudio = null;
 
   const MOUTH_CYCLE = ['small', 'open', 'round', 'open', 'small', 'smile'];
 
-  function loadVoices() {
-    if (!synth) return;
-    voices = synth.getVoices() || [];
-    if (voices.length > 0) {
-      onVoicesReadyCallbacks.forEach((cb) => cb(voices));
-    }
-  }
-
-  if (synth) {
-    loadVoices();
-    if (typeof synth.onvoiceschanged !== 'undefined') {
-      synth.onvoiceschanged = loadVoices;
-    }
-  }
-
-  function onVoicesReady(cb) {
-    onVoicesReadyCallbacks.push(cb);
-    if (voices.length > 0) cb(voices);
-  }
-
-  // 手机端首次点击同时解锁 HTML5 Audio、Web Audio 与 Web Speech
   function unlockMobileAudio() {
     if (window.WonderSFX) window.WonderSFX.pop();
     try {
-      // 极短静音 WAV 数据 URI 解锁共享 Audio 标签
       sharedAudio.src = 'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA';
       sharedAudio.play().catch(() => {});
     } catch (e) {}
     if (synth) {
       try {
-        loadVoices();
         const silent = new SpeechSynthesisUtterance(' ');
         silent.volume = 0;
         synth.speak(silent);
       } catch (e) {}
     }
-  }
-
-  function pickBestVoice(langPrefix, preferredURI) {
-    if (!voices.length) loadVoices();
-    if (preferredURI) {
-      const exact = voices.find((v) => v.voiceURI === preferredURI);
-      if (exact) return exact;
-    }
-    const candidates = voices.filter((v) => v.lang && v.lang.toLowerCase().startsWith(langPrefix.toLowerCase()));
-    if (!candidates.length) return null;
-
-    const preferKeywords = langPrefix === 'zh'
-      ? ['xiaoyi', 'xiaoxiao', 'natural', 'tingting', 'ting-ting', 'meijia', 'google']
-      : ['ana', 'aria', 'jenny', 'natural', 'samantha', 'google us english'];
-
-    for (const kw of preferKeywords) {
-      const hit = candidates.find((v) => v.name.toLowerCase().includes(kw));
-      if (hit) return hit;
-    }
-    if (langPrefix === 'en') {
-      const us = candidates.find((v) => v.lang.toLowerCase().includes('us'));
-      if (us) return us;
-    }
-    return candidates[0];
   }
 
   function startLipSync() {
@@ -116,21 +65,28 @@ window.WonderSpeech = (function () {
       clearTimeout(segmentWatchdog);
       segmentWatchdog = null;
     }
+    if (window.WonderSFX && window.WonderSFX.stopMusic) {
+      window.WonderSFX.stopMusic();
+    }
     try {
       sharedAudio.onended = null;
       sharedAudio.onerror = null;
       sharedAudio.pause();
       sharedAudio.currentTime = 0;
     } catch (e) {}
+    if (playbackAudio) {
+      try {
+        playbackAudio.onended = null;
+        playbackAudio.onerror = null;
+        playbackAudio.pause();
+      } catch (e) {}
+    }
     if (synth) {
       try { synth.cancel(); } catch (e) {}
     }
     stopLipSync();
   }
 
-  const AUDIO_VER = 'v4';
-
-  // 播放单个神经语音 MP3，失败时回调 false 触发自然 TTS 兜底
   function playAudioClip(url, playbackRate, token, onDone, onFail) {
     let settled = false;
     function finish(ok) {
@@ -154,7 +110,7 @@ window.WonderSpeech = (function () {
       if ('preservesPitch' in sharedAudio) sharedAudio.preservesPitch = true;
     } catch (e) {}
 
-    segmentWatchdog = setTimeout(() => finish(true), 12000);
+    segmentWatchdog = setTimeout(() => finish(true), 14000);
 
     const p = sharedAudio.play();
     if (p && typeof p.catch === 'function') {
@@ -162,21 +118,16 @@ window.WonderSpeech = (function () {
     }
   }
 
-  // 兜底 Web Speech 朗读（自然音调 1.0，绝不电子变声）
+  // 仅当导入自定义 JSON 课程包且无本地 MP3 时回退系统自然语音
   function speakWithBrowserTTS(seg, slowMode, token, onDone) {
     if (!synth || !seg.text) {
       onDone();
       return;
     }
-    const settings = window.WonderStorage ? window.WonderStorage.getSettings() : {};
     const utter = new SpeechSynthesisUtterance(seg.text);
-    const isEn = seg.lang === 'en';
-    utter.lang = isEn ? 'en-US' : 'zh-CN';
-    utter.rate = isEn ? (slowMode ? 0.72 : (settings.enRate || 0.90)) : (slowMode ? 0.85 : 0.96);
-    utter.pitch = 1.0; // 锁定自然音调避免手机变机器人腔
-
-    const voice = pickBestVoice(isEn ? 'en' : 'zh', isEn ? settings.enVoiceURI : settings.zhVoiceURI);
-    if (voice) utter.voice = voice;
+    utter.lang = seg.lang === 'en' ? 'en-US' : 'zh-CN';
+    utter.rate = slowMode ? 0.78 : 0.94;
+    utter.pitch = 1.0;
 
     let done = false;
     function finish() {
@@ -188,11 +139,9 @@ window.WonderSpeech = (function () {
       }
       onDone();
     }
-
     utter.onend = finish;
     utter.onerror = finish;
     segmentWatchdog = setTimeout(finish, Math.max(3500, seg.text.length * 320 + 1800));
-
     try {
       if (synth.paused) synth.resume();
       synth.speak(utter);
@@ -201,10 +150,12 @@ window.WonderSpeech = (function () {
     }
   }
 
-  // 分段播放队列：每项支持 { audio: 'audio/zh/apple.mp3', lang: 'zh'|'en', text: '...' }
+  // 分段播放队列：全站统一使用内置真人感 AI 女声 MP3（中英同音色）
   function speakSegments(segments, options) {
     const opts = options || {};
-    lastSpokenSegments = segments;
+    if (!opts.skipSaveReplay) {
+      lastSpokenSegments = segments;
+    }
     stopSpeaking();
 
     const myToken = speakingQueueToken;
@@ -216,9 +167,6 @@ window.WonderSpeech = (function () {
 
     const slowMode = !!opts.slow;
     const settings = window.WonderStorage ? window.WonderStorage.getSettings() : {};
-    // 如果家长手动指定了某个系统音色，则尊重家长选择；否则优先用内置高拟真神经 MP3
-    const forceCustomZh = !!settings.zhVoiceURI;
-    const forceCustomEn = !!settings.enVoiceURI;
 
     let step = 0;
     startLipSync();
@@ -234,14 +182,13 @@ window.WonderSpeech = (function () {
       const seg = cleanSegments[step++];
       const nextStep = () => {
         if (myToken !== speakingQueueToken) return;
-        setTimeout(playNext, 130);
+        setTimeout(playNext, 110);
       };
 
-      const skipAudioForCustomVoice =
-        (seg.lang === 'zh' && forceCustomZh) || (seg.lang === 'en' && forceCustomEn);
-
-      if (seg.audio && !skipAudioForCustomVoice) {
-        const rate = slowMode ? 0.78 : (seg.lang === 'en' ? Math.max(0.8, Math.min(1.15, (settings.enRate || 0.90) / 0.90)) : 1.0);
+      if (seg.audio) {
+        const rate = slowMode
+          ? 0.78
+          : (seg.lang === 'en' ? Math.max(0.82, Math.min(1.12, (settings.enRate || 0.95) / 0.95)) : 1.0);
         playAudioClip(
           seg.audio,
           rate,
@@ -265,8 +212,10 @@ window.WonderSpeech = (function () {
 
   function playRecordedBlobUrl(url, callbacks) {
     const cb = callbacks || {};
-    if (!url) return;
-    stopSpeaking();
+    if (!url) {
+      if (cb.onEnd) cb.onEnd();
+      return;
+    }
     try {
       if (playbackAudio) {
         playbackAudio.onended = null;
@@ -275,25 +224,27 @@ window.WonderSpeech = (function () {
       }
       playbackAudio = new Audio(url);
       playbackAudio.playsInline = true;
+      let ended = false;
+      const done = () => {
+        if (ended) return;
+        ended = true;
+        clearTimeout(guard);
+        if (cb.onEnd) cb.onEnd();
+      };
+      const guard = setTimeout(done, 12000);
       if (cb.onStart) cb.onStart();
-      playbackAudio.onended = () => {
-        if (cb.onEnd) cb.onEnd();
-      };
-      playbackAudio.onerror = () => {
-        if (cb.onEnd) cb.onEnd();
-      };
+      playbackAudio.onended = done;
+      playbackAudio.onerror = done;
       const p = playbackAudio.play();
       if (p && typeof p.catch === 'function') {
-        p.catch(() => {
-          if (cb.onEnd) cb.onEnd();
-        });
+        p.catch(done);
       }
     } catch (e) {
       if (cb.onEnd) cb.onEnd();
     }
   }
 
-  // ================= 真实麦克风录音 + 实时声波 + 语音识别双轨引擎 =================
+  // ================= 按住说话（Hold-to-Talk）真实录音 + 实时音量 + 语音识别 =================
   function pickRecorderMimeType() {
     if (typeof MediaRecorder === 'undefined' || !MediaRecorder.isTypeSupported) return '';
     const list = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg;codecs=opus'];
@@ -302,6 +253,13 @@ window.WonderSpeech = (function () {
 
   function isRecording() {
     return !!(recSession && recSession.active);
+  }
+
+  function cancelRecordingSession() {
+    if (recSession) {
+      recSession.cancelled = true;
+      if (recSession.cleanup) recSession.cleanup();
+    }
   }
 
   function stopRecordingSession() {
@@ -321,6 +279,7 @@ window.WonderSpeech = (function () {
 
     const session = {
       active: true,
+      cancelled: false,
       stream: null,
       audioCtx: null,
       analyser: null,
@@ -332,12 +291,12 @@ window.WonderSpeech = (function () {
       startedAt: Date.now(),
       peakVolume: 0,
       voicedMs: 0,
-      lastVoiceAt: 0,
       lastTickAt: Date.now(),
       transcript: '',
       alternatives: [],
       finished: false,
-      finish: null
+      finish: null,
+      cleanup: null
     };
     recSession = session;
 
@@ -357,9 +316,10 @@ window.WonderSpeech = (function () {
       if (window.WonderAvatar) window.WonderAvatar.setState('idle');
       if (recSession === session) recSession = null;
     }
+    session.cleanup = cleanup;
 
     session.finish = function () {
-      if (session.finished) return;
+      if (session.finished || session.cancelled) return;
       session.finished = true;
       session.active = false;
 
@@ -370,8 +330,12 @@ window.WonderSpeech = (function () {
       }
 
       const emitResult = (audioUrl) => {
-        const durationSec = Math.max(0.2, (Date.now() - session.startedAt) / 1000);
-        const hasRealVoice = session.peakVolume > 0.045 && session.voicedMs >= 220;
+        if (session.cancelled) {
+          cleanup();
+          return;
+        }
+        const durationSec = Math.max(0.15, (Date.now() - session.startedAt) / 1000);
+        const hasRealVoice = session.peakVolume > 0.04 && session.voicedMs >= 160;
         cleanup();
         if (opts.onComplete) {
           opts.onComplete({
@@ -394,8 +358,7 @@ window.WonderSpeech = (function () {
             const blob = new Blob(session.chunks, { type: session.mediaRecorder.mimeType || 'audio/webm' });
             url = URL.createObjectURL(blob);
           }
-          // 留 220ms 给 SpeechRecognition 吐出最后一句结果
-          setTimeout(() => emitResult(url), 220);
+          setTimeout(() => emitResult(url), 260);
         };
         try {
           session.mediaRecorder.stop();
@@ -403,15 +366,14 @@ window.WonderSpeech = (function () {
           emitResult('');
         }
       } else {
-        setTimeout(() => emitResult(''), 180);
+        setTimeout(() => emitResult(''), 220);
       }
     };
 
-    // 1. 请求真实麦克风权限（录音 + 实时音量波形）
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
       cleanup();
       if (opts.onPermissionDenied) {
-        opts.onPermissionDenied('当前浏览器不支持麦克风录音，请用手机自带 Safari / Chrome 打开 HTTPS 链接。');
+        opts.onPermissionDenied('当前浏览器不支持麦克风录音，请用手机自带 Safari / Chrome 打开。');
       }
       return false;
     }
@@ -424,18 +386,20 @@ window.WonderSpeech = (function () {
     } catch (err) {
       cleanup();
       const msg = (err && (err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError'))
-        ? '麦克风权限被拒绝啦，请在手机浏览器设置里允许使用麦克风后再点一次！'
-        : '未检测到可用麦克风，请检查手机录音权限后重试。';
+        ? '未获取到麦克风权限，请在手机浏览器里允许使用麦克风后再试。'
+        : '未检测到可用麦克风，请检查手机权限后重试。';
       if (opts.onPermissionDenied) opts.onPermissionDenied(msg);
       return false;
     }
 
-    if (!session.active) {
+    // 如果首次弹权限框期间用户已经松开手指，提醒重新按住说话，不误录空音频
+    if (!session.active || session.cancelled || (opts.isStillHeld && !opts.isStillHeld())) {
       cleanup();
+      if (opts.onPermissionGrantedRetry) opts.onPermissionGrantedRetry();
       return false;
     }
 
-    // 2. 启动真实录音（MediaRecorder）
+    // 启动 MediaRecorder 真实录音
     try {
       if (typeof MediaRecorder !== 'undefined') {
         const mime = pickRecorderMimeType();
@@ -445,11 +409,11 @@ window.WonderSpeech = (function () {
         session.mediaRecorder.ondataavailable = (ev) => {
           if (ev.data && ev.data.size > 0) session.chunks.push(ev.data);
         };
-        session.mediaRecorder.start(250);
+        session.mediaRecorder.start(200);
       }
     } catch (e) {}
 
-    // 3. 启动实时声波音量分析（AudioContext + AnalyserNode）
+    // 启动实时声波能量检测
     try {
       const AudioCtx = window.AudioContext || window.webkitAudioContext;
       if (AudioCtx) {
@@ -461,7 +425,7 @@ window.WonderSpeech = (function () {
       }
     } catch (e) {}
 
-    // 4. 并行启动浏览器语音转文字（如当前手机浏览器支持）
+    // 并行启动语音识别（SpeechRecognition）
     if (SpeechRec) {
       try {
         const rec = new SpeechRec();
@@ -473,7 +437,7 @@ window.WonderSpeech = (function () {
         rec.onresult = (event) => {
           let finalPart = '';
           let interimPart = '';
-          for (let i = 0; i < event.results.length; i++) {
+          for (let i = event.resultIndex; i < event.results.length; i++) {
             const res = event.results[i];
             const txt = res[0] ? res[0].transcript : '';
             if (res.isFinal) {
@@ -488,15 +452,10 @@ window.WonderSpeech = (function () {
           const combined = (finalPart + ' ' + interimPart).trim();
           if (combined) {
             session.transcript = combined;
-            session.lastVoiceAt = Date.now();
             if (opts.onInterim) opts.onInterim(combined);
           }
         };
-
-        rec.onerror = () => {
-          // 非致命：即使 SpeechRecognition 报错，真实录音与声波仍继续工作
-        };
-
+        rec.onerror = () => {};
         rec.start();
         session.recognition = rec;
       } catch (e) {}
@@ -506,7 +465,6 @@ window.WonderSpeech = (function () {
     if (window.WonderAvatar) window.WonderAvatar.setState('listening');
     if (opts.onStart) opts.onStart();
 
-    // 5. 实时声波刷新循环 + 说完后自动停止检测
     const dataArray = session.analyser ? new Uint8Array(session.analyser.fftSize) : null;
     session.lastTickAt = Date.now();
 
@@ -524,39 +482,26 @@ window.WonderSpeech = (function () {
           const norm = (dataArray[i] - 128) / 128;
           sumSq += norm * norm;
         }
-        const rms = Math.sqrt(sumSq / dataArray.length);
-        level = Math.min(1, rms * 4.2);
+        level = Math.min(1, Math.sqrt(sumSq / dataArray.length) * 4.2);
       }
 
       if (level > session.peakVolume) session.peakVolume = level;
-      if (level > 0.055) {
-        session.voicedMs += dt;
-        session.lastVoiceAt = now;
-      }
+      if (level > 0.045) session.voicedMs += dt;
 
-      const elapsedSec = (now - session.startedAt) / 1000;
-      if (opts.onVolume) opts.onVolume(level, elapsedSec);
-
-      // 如果已经录到有效人声，且安静持续超过 2.0 秒，自动结束录音并识别
-      if (session.voicedMs >= 320 && session.lastVoiceAt > 0 && now - session.lastVoiceAt > 2000) {
-        session.finish();
-        return;
-      }
-
+      if (opts.onVolume) opts.onVolume(level, (now - session.startedAt) / 1000);
       session.rafId = requestAnimationFrame(tick);
     }
 
     session.rafId = requestAnimationFrame(tick);
 
-    // 最长录音 9 秒自动收尾
+    // 按住说话最长 12 秒安全上限
     session.maxTimer = setTimeout(() => {
       if (session.active) session.finish();
-    }, opts.maxDurationMs || 9000);
+    }, opts.maxDurationMs || 12000);
 
     return true;
   }
 
-  // 儿童宽容文本相似度
   function editDistance(a, b) {
     const m = a.length;
     const n = b.length;
@@ -593,8 +538,6 @@ window.WonderSpeech = (function () {
   return {
     hasTTS: !!synth,
     hasSTT: !!SpeechRec,
-    getVoices: () => voices,
-    onVoicesReady,
     unlockMobileAudio,
     speakSegments,
     stopSpeaking,
@@ -602,6 +545,7 @@ window.WonderSpeech = (function () {
     playRecordedBlobUrl,
     startRecordingSession,
     stopRecordingSession,
+    cancelRecordingSession,
     isRecording,
     isListening: isRecording,
     stopListening: stopRecordingSession,

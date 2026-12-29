@@ -6,8 +6,8 @@
   <meta name="theme-color" content="#FFF7E8" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <title>奇趣森林英语启蒙 · Wonder Woods English</title>
-  <link rel="manifest" href="manifest.json?v=4" />
-  <link rel="stylesheet" href="css/style.css?v=4" />
+  <link rel="manifest" href="manifest.json?v=5" />
+  <link rel="stylesheet" href="css/style.css?v=5" />
 </head>
 <body ontouchstart="">
   <!-- 手机端首次点击唤醒语音层（解决 iOS/Android 浏览器默认静音限制） -->
@@ -126,20 +126,17 @@
             <button id="btn-next-card" class="nav-arrow-btn" type="button" aria-label="下一个">›</button>
           </div>
 
-          <!-- 儿童大麦克风与反馈条 -->
+          <!-- 儿童按住说话与反馈条 -->
           <div class="voice-interact-bar">
-            <div class="mic-feedback" id="see-say-feedback">点击大话筒，跟着说出英文单词吧！</div>
+            <div class="mic-feedback" id="see-say-feedback">按住大话筒说出英文，松开自动回放并判定哦！</div>
             <div class="mic-actions">
-              <button id="btn-see-say-mic" class="big-mic-btn" type="button">
+              <button id="btn-see-say-mic" class="big-mic-btn hold-mic-btn" type="button">
                 <span class="mic-glyph" aria-hidden="true">🎤</span>
                 <span class="mic-wave-bars" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
-                <span id="see-say-mic-label">按一下开始说话</span>
+                <span id="see-say-mic-label">按住说话</span>
               </button>
               <button id="btn-play-my-voice" class="replay-mine-btn hidden" type="button">
-                ▶ 回放我的声音
-              </button>
-              <button id="btn-see-say-done" class="gentle-pass-btn" type="button" title="害羞或设备无麦克风时可点此鼓励过关">
-                ✨ 我读出来啦
+                ▶ 再听我的录音
               </button>
             </div>
           </div>
@@ -167,12 +164,15 @@
           <div class="roleplay-scene-box" id="roleplay-scene-box"></div>
           <div class="roleplay-choices" id="roleplay-choices"></div>
           <div class="roleplay-voice-bar">
-            <button id="btn-roleplay-mic" class="big-mic-btn compact" type="button">
-              <span class="mic-glyph" aria-hidden="true">🎤</span>
-              <span class="mic-wave-bars" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
-              <span id="roleplay-mic-label">按一下语音演出</span>
-            </button>
-            <button id="btn-roleplay-restart" class="soft-action-btn hidden" type="button">🔄 再演一遍</button>
+            <div class="mic-feedback" id="roleplay-feedback">先点选一张卡片，再按住下面话筒读出英文过关！</div>
+            <div class="mic-actions">
+              <button id="btn-roleplay-mic" class="big-mic-btn compact hold-mic-btn" type="button">
+                <span class="mic-glyph" aria-hidden="true">🎤</span>
+                <span class="mic-wave-bars" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
+                <span id="roleplay-mic-label">先选卡片再按住说话</span>
+              </button>
+              <button id="btn-roleplay-restart" class="soft-action-btn hidden" type="button">🔄 再演一遍</button>
+            </div>
           </div>
         </div>
 
@@ -203,15 +203,15 @@
           <div class="chat-log" id="chat-log"></div>
 
           <div class="voice-interact-bar">
-            <div class="mic-feedback" id="chat-feedback">点下面大话筒，说中文或英文单词小伙伴都能听懂哦！</div>
+            <div class="mic-feedback" id="chat-feedback">按住大话筒跟小伙伴聊天，或点上面话题听童谣互动！</div>
             <div class="mic-actions">
-              <button id="btn-chat-mic" class="big-mic-btn" type="button">
+              <button id="btn-chat-mic" class="big-mic-btn hold-mic-btn" type="button">
                 <span class="mic-glyph" aria-hidden="true">🎤</span>
                 <span class="mic-wave-bars" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
-                <span id="chat-mic-label">按一下开始说话</span>
+                <span id="chat-mic-label">按住说话</span>
               </button>
               <button id="btn-chat-play-my-voice" class="replay-mine-btn hidden" type="button">
-                ▶ 回放我的声音
+                ▶ 再听我的录音
               </button>
             </div>
           </div>
@@ -272,29 +272,20 @@
             </div>
           </div>
 
-          <!-- 2. 浏览器原生音色与语速 -->
+          <!-- 2. 统一真人感 AI 童趣配音 -->
           <div class="setting-group">
-            <h3>语音与音色（浏览器原生免费语音）</h3>
-            <div class="form-grid">
+            <h3>配音设置（内置统一真人感 AI 温柔女声）</h3>
+            <p class="hint-text">全站中文引导与英文示范均采用同一位温柔自然女声（中英连贯不变声），无需切换系统音色。</p>
+            <div class="form-grid" style="margin-top:10px;">
               <label class="form-field">
-                <span>中文引导音色</span>
-                <select id="select-zh-voice"></select>
+                <span>英文示范语速：<strong id="val-en-rate">0.95x</strong></span>
+                <input id="range-en-rate" type="range" min="0.75" max="1.10" step="0.05" value="0.95" />
               </label>
-              <label class="form-field">
-                <span>英文示范音色</span>
-                <select id="select-en-voice"></select>
-              </label>
-              <label class="form-field">
-                <span>英文语速：<strong id="val-en-rate">0.85x</strong></span>
-                <input id="range-en-rate" type="range" min="0.65" max="1.10" step="0.05" value="0.85" />
-              </label>
-              <label class="form-field">
-                <span>角色音调：<strong id="val-pitch">1.12</strong></span>
-                <input id="range-pitch" type="range" min="0.80" max="1.35" step="0.05" value="1.12" />
-              </label>
+              <div class="form-field" style="justify-content:flex-end;">
+                <button id="btn-test-voice" class="soft-action-btn" type="button">🔊 试听统一中英女声</button>
+              </div>
             </div>
             <div class="inline-actions">
-              <button id="btn-test-voice" class="soft-action-btn" type="button">🔊 试听当前中英文音色</button>
               <span class="hint-text" id="stt-support-hint"></span>
             </div>
           </div>
@@ -370,20 +361,20 @@
   </div>
 
   <!-- 数据与模块脚本（带版本号防手机旧缓存） -->
-  <script src="data/art-library.js?v=4"></script>
-  <script src="data/art-library-nature.js?v=4"></script>
-  <script src="data/art-library-extra.js?v=4"></script>
-  <script src="data/lessons/fruits.js?v=4"></script>
-  <script src="data/lessons/animals.js?v=4"></script>
-  <script src="data/lessons/colors.js?v=4"></script>
-  <script src="data/lessons/vehicles.js?v=4"></script>
-  <script src="data/lessons/body-actions.js?v=4"></script>
-  <script src="data/lessons/food-life.js?v=4"></script>
-  <script src="js/storage.js?v=4"></script>
-  <script src="js/sfx.js?v=4"></script>
-  <script src="js/avatar-renderer.js?v=4"></script>
-  <script src="js/speech-engine.js?v=4"></script>
-  <script src="js/free-chat.js?v=4"></script>
-  <script src="js/app.js?v=4"></script>
+  <script src="data/art-library.js?v=5"></script>
+  <script src="data/art-library-nature.js?v=5"></script>
+  <script src="data/art-library-extra.js?v=5"></script>
+  <script src="data/lessons/fruits.js?v=5"></script>
+  <script src="data/lessons/animals.js?v=5"></script>
+  <script src="data/lessons/colors.js?v=5"></script>
+  <script src="data/lessons/vehicles.js?v=5"></script>
+  <script src="data/lessons/body-actions.js?v=5"></script>
+  <script src="data/lessons/food-life.js?v=5"></script>
+  <script src="js/storage.js?v=5"></script>
+  <script src="js/sfx.js?v=5"></script>
+  <script src="js/avatar-renderer.js?v=5"></script>
+  <script src="js/speech-engine.js?v=5"></script>
+  <script src="js/free-chat.js?v=5"></script>
+  <script src="js/app.js?v=5"></script>
 </body>
 </html>
